@@ -122,7 +122,6 @@ mvn package
 - [Getting-started.md](docs/topics/Getting-started.md)
 - [Architecture.md](docs/topics/Architecture.md)
 - [Recommendations.md](docs/topics/Recommendations.md)
-- [Roadmap.md](docs/topics/Roadmap.md)
 
 ## Talks And Architecture Deep Dives
 

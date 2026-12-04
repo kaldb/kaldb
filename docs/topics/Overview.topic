@@ -48,10 +48,6 @@
 <!--                </cards>-->
             <links>
                 <group>
-                    <title>Project links</title>
-                    <a href="Roadmap.md"/>
-                </group>
-                <group>
                     <title>External references</title>
                     <a href="https://opensearch.org/docs/latest/api-reference/" summary="OpenSearch REST API">OpenSearch API Reference</a>
                 </group>
