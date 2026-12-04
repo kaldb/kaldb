@@ -243,7 +243,8 @@ public class Astra {
               meterRegistry,
               requestTimeout,
               Duration.ofMillis(astraConfig.getQueryConfig().getDefaultQueryTimeoutMs()));
-      // TODO: close astraDistributedQueryService when the query server shuts down.
+      // TODO: register astraDistributedQueryService with CloseableLifecycleManager so shutdown
+      // removes its search metadata listener. Generic Closeable support is already available.
       final int serverPort = astraConfig.getQueryConfig().getServerConfig().getServerPort();
 
       GraphConfig graphConfig = GraphConfig.DEFAULT;

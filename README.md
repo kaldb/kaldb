@@ -10,8 +10,6 @@ KalDB is a cloud-native log search and analytics engine built for high-volume ob
 
 [Star it!](https://github.com/kaldb/kaldb)
 
-> KalDB builds on the Astra codebase and incorporates contributions from the Airbnb fork. See [NOTICE](NOTICE) for upstream attribution. The project is in transition, and parts of the codebase, APIs, and docs still use the original `Astra` name.
-
 ## Why KalDB
 
 - Built for log-heavy workloads with spiky ingest patterns and long retention requirements.

@@ -39,6 +39,8 @@ services:
       - '3000:3000'
     volumes:
       - ./config/grafana/provisioning:/etc/grafana/provisioning
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       GF_LOG_MODE: "console file"
       GF_LOG_LEVEL: "info"
