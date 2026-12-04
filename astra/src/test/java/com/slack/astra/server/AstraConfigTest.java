@@ -1,6 +1,7 @@
 package com.slack.astra.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThatExceptionOfType;
 
@@ -9,6 +10,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import com.google.protobuf.InvalidProtocolBufferException;
+import com.slack.astra.logstore.search.SearchQuery;
 import com.slack.astra.proto.config.AstraConfigs;
 import java.io.File;
 import java.io.IOException;
@@ -347,6 +349,26 @@ public class AstraConfigTest {
     assertThat(kafkaCfg.getAdditionalPropsMap().size()).isEqualTo(2);
     assertThat(kafkaCfg.getAdditionalPropsMap().get("fetch.max.bytes")).isEqualTo("100");
     assertThat(kafkaCfg.getAdditionalPropsMap().get("linger.ms")).isEqualTo("123");
+  }
+
+  @Test
+  void defaultZipkinSpanLimitFitsSearchResultWindow() throws IOException {
+    AstraConfigs.AstraConfig config =
+        AstraConfig.fromYamlConfig(readProjectFile("config/config.yaml"), key -> null);
+
+    assertThatCode(
+            () ->
+                new SearchQuery(
+                    "_all",
+                    0,
+                    1000,
+                    config.getQueryConfig().getZipkinDefaultMaxSpans(),
+                    0,
+                    List.of(),
+                    null,
+                    null,
+                    null))
+        .doesNotThrowAnyException();
   }
 
   @Test
