@@ -13,7 +13,7 @@
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <javac.target>21</javac.target>
+    <javac.target>25</javac.target>
     <uberjar.name>tools-loadgen</uberjar.name>
 
     <!-- align with root project conventions -->
@@ -23,15 +23,14 @@
 
   <licenses>
     <license>
-      <name>MIT</name>
-      <url>https://opensource.org/licenses/MIT</url>
+      <name>Apache License, Version 2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
       <distribution>repo</distribution>
-      <comments>A business-friendly OSS license</comments>
     </license>
   </licenses>
 
   <dependencies>
-    <!-- No runtime deps required: using JDK 21 HttpClient -->
+    <!-- No runtime deps required: using the JDK HttpClient -->
     <!-- Test deps -->
     <dependency>
       <groupId>org.junit.jupiter</groupId>
@@ -48,6 +47,20 @@
   </dependencies>
 
   <build>
+    <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
+      <resource>
+        <directory>${project.basedir}/../..</directory>
+        <targetPath>META-INF/kaldb</targetPath>
+        <filtering>false</filtering>
+        <includes>
+          <include>LICENSE</include>
+          <include>NOTICE</include>
+        </includes>
+      </resource>
+    </resources>
     <defaultGoal>clean install</defaultGoal>
 
     <plugins>

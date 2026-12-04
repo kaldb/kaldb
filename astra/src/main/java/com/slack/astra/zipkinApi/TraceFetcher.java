@@ -338,9 +338,8 @@ public class TraceFetcher {
         }
       }
 
-      // TODO: today at Slack the duration is sent as "duration_ms"
-      // We we have this special handling which should be addressed upstream
-      // and then removed from here
+      // TODO: remove this fallback once all producers send duration in microseconds
+      // instead of "duration_ms".
       if (duration == 0) {
         Object value =
             message.getSource().getOrDefault(LogMessage.ReservedField.DURATION_MS.fieldName, 0);
