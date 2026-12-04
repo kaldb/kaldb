@@ -3,16 +3,18 @@ package com.slack.astra.bulkIngestApi;
 import com.slack.service.murron.trace.Trace;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
 
 /**
  * Wrapper object to enable building a bulk request and awaiting on an asynchronous response to be
- * populated. As this uses a synchronous queue internally, it expects a thread to already be waiting
- * on getResponse when setResponse is invoked with the result data.
+ * populated. Completion is retained even when the producer finishes before the caller starts
+ * waiting.
  */
 public class BulkIngestRequest {
   private final Map<String, List<Trace.Span>> inputDocs;
-  private final SynchronousQueue<BulkIngestResponse> internalResponse = new SynchronousQueue<>();
+  private final CompletableFuture<BulkIngestResponse> internalResponse = new CompletableFuture<>();
 
   protected BulkIngestRequest(Map<String, List<Trace.Span>> inputDocs) {
     this.inputDocs = inputDocs;
@@ -23,10 +25,15 @@ public class BulkIngestRequest {
   }
 
   boolean setResponse(BulkIngestResponse response) {
-    return internalResponse.offer(response);
+    return internalResponse.complete(response);
   }
 
+  /** Waits interruptibly for the producer's response, including an already completed response. */
   public BulkIngestResponse getResponse() throws InterruptedException {
-    return internalResponse.take();
+    try {
+      return internalResponse.get();
+    } catch (ExecutionException e) {
+      throw new CompletionException(e.getCause());
+    }
   }
 }

@@ -2,6 +2,7 @@ package com.slack.astra.bulkIngestApi;
 
 import static com.slack.astra.server.AstraConfig.DEFAULT_START_STOP_DURATION;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
@@ -24,6 +25,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.apache.curator.test.TestingServer;
 import org.apache.curator.x.async.AsyncCuratorFramework;
@@ -144,6 +147,122 @@ class BulkIngestKafkaProducerTest {
   }
 
   @Test
+  void retainsResponseCompletedBeforeCallerStartsWaiting() throws Exception {
+    BulkIngestRequest request = new BulkIngestRequest(Map.of());
+    BulkIngestResponse response = new BulkIngestResponse(0, 0, "");
+
+    assertThat(request.setResponse(response)).isTrue();
+    assertThat(request.getResponse()).isSameAs(response);
+    assertThat(request.setResponse(new BulkIngestResponse(0, 1, "duplicate"))).isFalse();
+  }
+
+  @Test
+  void wakesIdleProducerWhenRequestArrives() throws Exception {
+    bulkIngestKafkaProducer.stopAsync();
+    bulkIngestKafkaProducer.awaitTerminated(DEFAULT_START_STOP_DURATION);
+    double previousStalls = meterRegistry.counter(BulkIngestKafkaProducer.STALL_COUNTER).count();
+    System.setProperty("astra.bulkIngest.producerSleepMs", "3000");
+    try {
+      bulkIngestKafkaProducer =
+          new BulkIngestKafkaProducer(datasetMetadataStore, preprocessorConfig, meterRegistry);
+      bulkIngestKafkaProducer.startAsync();
+      bulkIngestKafkaProducer.awaitRunning(DEFAULT_START_STOP_DURATION);
+      await()
+          .until(
+              () ->
+                  meterRegistry.counter(BulkIngestKafkaProducer.STALL_COUNTER).count()
+                      > previousStalls);
+
+      BulkIngestRequest request =
+          bulkIngestKafkaProducer.submitRequest(
+              Map.of(INDEX_NAME, List.of(Trace.Span.newBuilder().setName("wake-up").build())));
+      try (var waiter = Executors.newVirtualThreadPerTaskExecutor()) {
+        var response = waiter.submit(request::getResponse);
+        try {
+          assertThat(response.get(1, TimeUnit.SECONDS).totalDocs()).isEqualTo(1);
+        } finally {
+          response.cancel(true);
+        }
+      }
+    } finally {
+      System.clearProperty("astra.bulkIngest.producerSleepMs");
+    }
+  }
+
+  @Test
+  void returnsNontransactionalSerializationFailureToCaller() throws Exception {
+    bulkIngestKafkaProducer.stopAsync();
+    bulkIngestKafkaProducer.awaitTerminated(DEFAULT_START_STOP_DURATION);
+    System.setProperty("astra.bulkIngest.useKafkaTransactions", "false");
+    bulkIngestKafkaProducer =
+        new BulkIngestKafkaProducer(datasetMetadataStore, preprocessorConfig, meterRegistry);
+    bulkIngestKafkaProducer.startAsync();
+    bulkIngestKafkaProducer.awaitRunning(DEFAULT_START_STOP_DURATION);
+    Trace.Span doc = spy(Trace.Span.newBuilder().setName("serialization-error").build());
+    when(doc.toByteArray()).thenThrow(new IllegalStateException("serialization failed"));
+
+    BulkIngestRequest request =
+        bulkIngestKafkaProducer.submitRequest(Map.of(INDEX_NAME, List.of(doc)));
+    try (var waiter = Executors.newVirtualThreadPerTaskExecutor()) {
+      var response = waiter.submit(request::getResponse);
+      try {
+        BulkIngestResponse result = response.get(2, TimeUnit.SECONDS);
+        assertThat(result.failedDocs()).isEqualTo(1);
+        assertThat(result.errorMsg()).contains("serialization failed");
+      } finally {
+        response.cancel(true);
+      }
+    }
+  }
+
+  @Test
+  void isolatesNontransactionalFailureWithinDrainedBatch() throws Exception {
+    bulkIngestKafkaProducer.stopAsync();
+    bulkIngestKafkaProducer.awaitTerminated(DEFAULT_START_STOP_DURATION);
+    System.setProperty("astra.bulkIngest.useKafkaTransactions", "false");
+    bulkIngestKafkaProducer =
+        new BulkIngestKafkaProducer(datasetMetadataStore, preprocessorConfig, meterRegistry);
+    bulkIngestKafkaProducer.startAsync();
+    bulkIngestKafkaProducer.awaitRunning(DEFAULT_START_STOP_DURATION);
+    Trace.Span good = Trace.Span.newBuilder().setName("good").build();
+    Trace.Span bad = spy(Trace.Span.newBuilder().setName("bad").build());
+    when(bad.toByteArray()).thenThrow(new IllegalStateException("bad span"));
+    BulkIngestRequest first = new BulkIngestRequest(Map.of(INDEX_NAME, List.of(good)));
+    BulkIngestRequest failed = new BulkIngestRequest(Map.of(INDEX_NAME, List.of(bad)));
+    BulkIngestRequest last = new BulkIngestRequest(Map.of(INDEX_NAME, List.of(good)));
+
+    bulkIngestKafkaProducer.produceDocuments(List.of(first, failed, last));
+
+    assertThat(first.getResponse().totalDocs()).isEqualTo(1);
+    assertThat(failed.getResponse().failedDocs()).isEqualTo(1);
+    assertThat(last.getResponse().totalDocs()).isEqualTo(1);
+    try (KafkaConsumer<String, byte[]> consumer = getTestKafkaConsumer()) {
+      TopicPartition partition = new TopicPartition(DOWNSTREAM_TOPIC, 0);
+      await().until(() -> consumer.endOffsets(List.of(partition)).get(partition) == 2);
+    }
+  }
+
+  @Test
+  void rejectsNegativeProducerPollTimeout() throws Exception {
+    System.setProperty("astra.bulkIngest.producerSleepMs", "-1");
+    AtomicReference<BulkIngestKafkaProducer> created = new AtomicReference<>();
+    try {
+      assertThatThrownBy(
+              () ->
+                  created.set(
+                      new BulkIngestKafkaProducer(
+                          datasetMetadataStore, preprocessorConfig, meterRegistry)))
+          .isInstanceOf(IllegalArgumentException.class);
+    } finally {
+      System.clearProperty("astra.bulkIngest.producerSleepMs");
+      if (created.get() != null) {
+        created.get().startAsync().awaitRunning(DEFAULT_START_STOP_DURATION);
+        created.get().stopAsync().awaitTerminated(DEFAULT_START_STOP_DURATION);
+      }
+    }
+  }
+
+  @Test
   public void testKafkaCanRestartOnError() {
     Trace.Span doc1 = spy(Trace.Span.newBuilder().setId(ByteString.copyFromUtf8("error1")).build());
     Map<String, List<Trace.Span>> indexDocsError = Map.of(INDEX_NAME, List.of(doc1));
@@ -159,7 +278,7 @@ class BulkIngestKafkaProducerTest {
     BulkIngestRequest request = bulkIngestKafkaProducer.submitRequest(indexDocsError);
     AtomicReference<BulkIngestResponse> response = new AtomicReference<>();
 
-    // need a consumer thread for reading synchronous queue
+    // Wait asynchronously for the producer response.
     Thread.ofVirtual()
         .start(
             () -> {
@@ -183,7 +302,7 @@ class BulkIngestKafkaProducerTest {
     BulkIngestRequest requestOk = bulkIngestKafkaProducer.submitRequest(indexDocsNoError);
     AtomicReference<BulkIngestResponse> responseOk = new AtomicReference<>();
 
-    // need a consumer thread for reading synchronous queue
+    // Wait asynchronously for the producer response.
     Thread.ofVirtual()
         .start(
             () -> {
