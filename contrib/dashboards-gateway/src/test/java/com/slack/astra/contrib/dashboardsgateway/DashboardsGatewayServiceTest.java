@@ -2,6 +2,7 @@ package com.slack.astra.contrib.dashboardsgateway;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import com.linecorp.armeria.client.WebClient;
 import com.linecorp.armeria.common.AggregatedHttpRequest;
@@ -18,6 +19,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
@@ -25,6 +28,26 @@ import org.junit.jupiter.api.io.TempDir;
 
 class DashboardsGatewayServiceTest {
   @TempDir Path temporaryDirectory;
+
+  @Test
+  void usesDefaultTrustWhenCaFileIsUnsetOrBlank() {
+    var environment =
+        new HashMap<>(
+            Map.of(
+                "SECURED_MODE", "true",
+                "OPENSEARCH_URL", "https://opensearch:9200",
+                "POLICY_READER_CREDENTIALS_FILE", "policy.json",
+                "REGISTERED_DATASETS", "public"));
+    assertNull(GatewayConfig.fromEnvironment(environment).security().caFile());
+    for (String blank : new String[] {"", "  \t"}) {
+      environment.put("OPENSEARCH_CA_FILE", blank);
+      assertNull(GatewayConfig.fromEnvironment(environment).security().caFile());
+    }
+    environment.put("OPENSEARCH_CA_FILE", "certs/root-ca.pem");
+    assertEquals(
+        Path.of("certs/root-ca.pem"),
+        GatewayConfig.fromEnvironment(environment).security().caFile());
+  }
 
   private static GatewayAuthorization.Dataset largeDataset() {
     var mapping = AuthorizedSearch.object("{\"mappings\":{\"properties\":{}}}");

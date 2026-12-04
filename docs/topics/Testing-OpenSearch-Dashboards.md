@@ -171,7 +171,7 @@ Its optional secured mode uses these environment variables:
 | --- | --- |
 | `SECURED_MODE=true` | Authenticate and authorize data requests using native Security. |
 | `OPENSEARCH_URL` | Private HTTPS native OpenSearch authority, with Basic authentication enabled. |
-| `OPENSEARCH_CA_FILE` | PEM CA file used to verify that authority. |
+| `OPENSEARCH_CA_FILE` | Optional PEM CA file used to verify that authority. Unset or blank uses the default JVM trust store. |
 | `POLICY_READER_CREDENTIALS_FILE` | Private JSON file with `username` and `password`; never expose it to Dashboards users. |
 | `REGISTERED_DATASETS` | Comma-separated concrete KalDB dataset names, each mirrored by an empty native schema index (maximum 32). |
 | `ASTRA_URL` | Private KalDB query endpoint. It must not be reachable by user-facing clients. |

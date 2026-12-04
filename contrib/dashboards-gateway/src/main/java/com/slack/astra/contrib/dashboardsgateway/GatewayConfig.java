@@ -31,7 +31,10 @@ record GatewayConfig(
   }
 
   static GatewayConfig fromEnvironment() {
-    Map<String, String> environment = System.getenv();
+    return fromEnvironment(System.getenv());
+  }
+
+  static GatewayConfig fromEnvironment(Map<String, String> environment) {
     Security security = null;
     if (Boolean.parseBoolean(environment.getOrDefault("SECURED_MODE", "false"))) {
       if (!parseUri(environment, "OPENSEARCH_URL", "").getScheme().equals("https")) {
@@ -40,7 +43,9 @@ record GatewayConfig(
       security =
           new Security(
               Path.of(environment.getOrDefault("POLICY_READER_CREDENTIALS_FILE", "")),
-              Path.of(environment.getOrDefault("OPENSEARCH_CA_FILE", "")),
+              environment.getOrDefault("OPENSEARCH_CA_FILE", "").isBlank()
+                  ? null
+                  : Path.of(environment.get("OPENSEARCH_CA_FILE")),
               Arrays.stream(environment.getOrDefault("REGISTERED_DATASETS", "").split(","))
                   .map(String::trim)
                   .collect(Collectors.toSet()));
@@ -53,13 +58,6 @@ record GatewayConfig(
         Duration.ofSeconds(parseLongEnv(environment, "REQUEST_TIMEOUT_SEC", 30L)),
         parseIntEnv(environment, "MAX_REQUEST_BYTES", 10485760),
         security);
-  }
-
-  URI uriFor(Upstream upstream) {
-    return switch (upstream) {
-      case ASTRA -> astraUri;
-      case OPENSEARCH -> openSearchUri;
-    };
   }
 
   private static URI parseUri(Map<String, String> environment, String envVar, String defaultValue) {
@@ -88,5 +86,12 @@ record GatewayConfig(
     } catch (NumberFormatException e) {
       throw new IllegalArgumentException("Invalid long for " + envVar + ": " + rawValue, e);
     }
+  }
+
+  URI uriFor(Upstream upstream) {
+    return switch (upstream) {
+      case ASTRA -> astraUri;
+      case OPENSEARCH -> openSearchUri;
+    };
   }
 }
