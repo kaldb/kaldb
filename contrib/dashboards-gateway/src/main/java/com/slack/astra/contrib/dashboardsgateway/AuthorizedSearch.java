@@ -17,9 +17,13 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /** Explicit request grammar and defensive response projection for secured reads. */
 final class AuthorizedSearch {
+  private static final Pattern SCALAR_NUMBER =
+      Pattern.compile("-?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE]-?[0-9]+)?");
+
   enum Kind {
     NATIVE,
     NATIVE_SERVICE,
@@ -304,31 +308,30 @@ final class AuthorizedSearch {
     if (!dataset.fields().contains(name)) throw forbidden();
   }
 
-  static JsonNode scalarLiteral(String type, String text) {
+  /** Parse a supported scalar literal, returning null for unsupported types or invalid values. */
+  private static JsonNode scalarLiteral(String type, String text) {
     var factory = GatewayAuthorization.JSON.getNodeFactory();
     if (type.equals("boolean")) {
-      if (!text.equals("true") && !text.equals("false")) throw bad();
+      if (!text.equals("true") && !text.equals("false")) return null;
       return factory.booleanNode(Boolean.parseBoolean(text));
     }
-    if (!text.matches("-?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE]-?[0-9]+)?")) throw bad();
+    if (!SCALAR_NUMBER.matcher(text).matches()) return null;
     try {
       return switch (type) {
         case "long" -> factory.numberNode(Long.parseLong(text));
         case "integer" -> factory.numberNode(Integer.parseInt(text));
         case "double" -> {
           double value = Double.parseDouble(text);
-          if (!Double.isFinite(value)) throw bad();
-          yield factory.numberNode(value);
+          yield Double.isFinite(value) ? factory.numberNode(value) : null;
         }
         case "float" -> {
           float value = Float.parseFloat(text);
-          if (!Float.isFinite(value)) throw bad();
-          yield factory.numberNode(value);
+          yield Float.isFinite(value) ? factory.numberNode(value) : null;
         }
-        default -> throw bad();
+        default -> null;
       };
     } catch (NumberFormatException e) {
-      throw bad();
+      return null;
     }
   }
 
@@ -408,10 +411,10 @@ final class AuthorizedSearch {
         }
         if (text.length() > 512) throw bad();
         boolean explicitFields = colon >= 0 || value.has("fields") || value.has("default_field");
+        boolean signedScalar = explicitFields && SCALAR_NUMBER.matcher(text).matches();
         for (String token : text.split("(?U)\\s+")) {
           if (Set.of("AND", "OR", "NOT").contains(token)
-              || (token.startsWith("-") && !(explicitFields && text.matches("-[0-9].*"))))
-            throw bad();
+              || (token.startsWith("-") && !signedScalar)) throw bad();
         }
         for (int i = 0; i < text.length(); i++) {
           char c = text.charAt(i);
@@ -421,6 +424,7 @@ final class AuthorizedSearch {
         budget.expandedClauses -= fields.size();
         if (budget.expandedClauses < 0) throw bad();
         ArrayNode alternatives = GatewayAuthorization.JSON.createArrayNode();
+        Map<String, JsonNode> scalarLiterals = new LinkedHashMap<>();
         for (String name : fields) {
           String type = dataset.schema().get(name);
           if (type.equals("text") || type.equals("keyword")) {
@@ -429,14 +433,16 @@ final class AuthorizedSearch {
             match.putObject("match").put(name, text);
             alternatives.add(match);
           } else {
-            try {
-              JsonNode literal = scalarLiteral(type, text);
-              ObjectNode term = GatewayAuthorization.JSON.createObjectNode();
-              term.putObject("term").set(name, literal);
-              alternatives.add(term);
-            } catch (GatewayAuthorization.Rejected rejection) {
-              if (explicitFields) throw rejection;
+            if (!scalarLiterals.containsKey(type))
+              scalarLiterals.put(type, scalarLiteral(type, text));
+            JsonNode literal = scalarLiterals.get(type);
+            if (literal == null) {
+              if (explicitFields) throw bad();
+              continue;
             }
+            ObjectNode term = GatewayAuthorization.JSON.createObjectNode();
+            term.putObject("term").set(name, literal);
+            alternatives.add(term);
           }
         }
         if (alternatives.isEmpty()) throw bad();

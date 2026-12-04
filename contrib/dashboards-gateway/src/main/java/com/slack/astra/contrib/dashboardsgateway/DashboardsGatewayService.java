@@ -43,6 +43,90 @@ final class DashboardsGatewayService implements HttpService {
           "upgrade");
   private static final DashboardsGatewayRouting ROUTING = new DashboardsGatewayRouting();
 
+  private static HttpResponse authorizationFailure(Throwable failure) {
+    for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+      if (cause instanceof GatewayAuthorization.Rejected rejection) {
+        return HttpResponse.of(
+            rejection.status,
+            MediaType.JSON_UTF_8,
+            "{\"error\":\"" + rejection.getMessage() + "\"}");
+      }
+    }
+    LOG.error("Native authorization failed", failure);
+    return HttpResponse.of(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        MediaType.JSON_UTF_8,
+        "{\"error\":\"native authorization unavailable\"}");
+  }
+
+  private static HttpResponse aggregationErrorResponse(
+      String path, int maxRequestBytes, Throwable throwable) {
+    if (containsCause(throwable, ContentTooLargeException.class)) {
+      return payloadTooLargeResponse(path, maxRequestBytes);
+    }
+    return requestProcessingErrorResponse(path, throwable);
+  }
+
+  private static void copyRequestHeaders(
+      RequestHeaders requestHeaders,
+      RequestHeadersBuilder requestHeadersBuilder,
+      boolean secured,
+      boolean toKaldb) {
+    requestHeaders.forEach(
+        header -> {
+          String name = header.getKey().toString();
+          String lowerCaseName = name.toLowerCase(Locale.ROOT);
+          if (name.startsWith(":") || HOP_BY_HOP_HEADERS.contains(lowerCaseName)) {
+            return;
+          }
+          if (secured
+              && (lowerCaseName.startsWith("x-proxy-")
+                  || lowerCaseName.startsWith("x-forwarded-")
+                  || lowerCaseName.contains("opendistro")
+                  || lowerCaseName.contains("opensearch")
+                  || Set.of("x-user", "x-roles", "remote-user").contains(lowerCaseName)
+                  || (toKaldb
+                      && Set.of("authorization", "cookie", "securitytenant", "accept-encoding")
+                          .contains(lowerCaseName)))) return;
+          requestHeadersBuilder.add(name, header.getValue());
+        });
+  }
+
+  static HttpResponse gatewayErrorResponse(URI upstreamUri, Throwable throwable) {
+    LOG.error("Gateway error forwarding to {}", upstreamUri, throwable);
+    return HttpResponse.of(
+        HttpStatus.BAD_GATEWAY, MediaType.PLAIN_TEXT_UTF_8, GATEWAY_UPSTREAM_ERROR_RESPONSE);
+  }
+
+  static HttpResponse requestProcessingErrorResponse(String path, Throwable throwable) {
+    LOG.error("Gateway error processing {}", path, throwable);
+    return HttpResponse.of(
+        HttpStatus.BAD_GATEWAY,
+        MediaType.PLAIN_TEXT_UTF_8,
+        GATEWAY_REQUEST_PROCESSING_ERROR_RESPONSE);
+  }
+
+  private static HttpResponse payloadTooLargeResponse(String path, int maxRequestBytes) {
+    String errorMessage =
+        "gateway rejected %s because the request body exceeded the configured size limit of %s bytes%n"
+            .formatted(path, maxRequestBytes);
+    return HttpResponse.of(
+        HttpStatus.REQUEST_ENTITY_TOO_LARGE, MediaType.PLAIN_TEXT_UTF_8, errorMessage);
+  }
+
+  private static boolean containsCause(Throwable throwable, Class<? extends Throwable> causeType) {
+    for (Throwable current = throwable; current != null; current = current.getCause()) {
+      if (causeType.isInstance(current)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static WebClient newWebClient(URI baseUri, Duration requestTimeout) {
+    return WebClient.builder(baseUri.toString()).responseTimeout(requestTimeout).build();
+  }
+
   private final GatewayConfig config;
   private final Map<Upstream, WebClient> upstreamClients;
   private final GatewayAuthorization authorization;
@@ -130,22 +214,6 @@ final class DashboardsGatewayService implements HttpService {
     }
   }
 
-  private static HttpResponse authorizationFailure(Throwable failure) {
-    for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
-      if (cause instanceof GatewayAuthorization.Rejected rejection) {
-        return HttpResponse.of(
-            rejection.status,
-            MediaType.JSON_UTF_8,
-            "{\"error\":\"" + rejection.getMessage() + "\"}");
-      }
-    }
-    LOG.error("Native authorization failed", failure);
-    return HttpResponse.of(
-        HttpStatus.SERVICE_UNAVAILABLE,
-        MediaType.JSON_UTF_8,
-        "{\"error\":\"native authorization unavailable\"}");
-  }
-
   private CompletableFuture<HttpResponse> proxy(
       AggregatedHttpRequest request,
       Upstream upstream,
@@ -189,73 +257,5 @@ final class DashboardsGatewayService implements HttpService {
     } catch (Exception e) {
       return CompletableFuture.completedFuture(gatewayErrorResponse(upstreamUri, e));
     }
-  }
-
-  private static HttpResponse aggregationErrorResponse(
-      String path, int maxRequestBytes, Throwable throwable) {
-    if (containsCause(throwable, ContentTooLargeException.class)) {
-      return payloadTooLargeResponse(path, maxRequestBytes);
-    }
-    return requestProcessingErrorResponse(path, throwable);
-  }
-
-  private static void copyRequestHeaders(
-      RequestHeaders requestHeaders,
-      RequestHeadersBuilder requestHeadersBuilder,
-      boolean secured,
-      boolean toKaldb) {
-    requestHeaders.forEach(
-        header -> {
-          String name = header.getKey().toString();
-          String lowerCaseName = name.toLowerCase(Locale.ROOT);
-          if (name.startsWith(":") || HOP_BY_HOP_HEADERS.contains(lowerCaseName)) {
-            return;
-          }
-          if (secured
-              && (lowerCaseName.startsWith("x-proxy-")
-                  || lowerCaseName.startsWith("x-forwarded-")
-                  || lowerCaseName.contains("opendistro")
-                  || lowerCaseName.contains("opensearch")
-                  || Set.of("x-user", "x-roles", "remote-user").contains(lowerCaseName)
-                  || (toKaldb
-                      && Set.of("authorization", "cookie", "securitytenant", "accept-encoding")
-                          .contains(lowerCaseName)))) return;
-          requestHeadersBuilder.add(name, header.getValue());
-        });
-  }
-
-  static HttpResponse gatewayErrorResponse(URI upstreamUri, Throwable throwable) {
-    LOG.error("Gateway error forwarding to {}", upstreamUri, throwable);
-    return HttpResponse.of(
-        HttpStatus.BAD_GATEWAY, MediaType.PLAIN_TEXT_UTF_8, GATEWAY_UPSTREAM_ERROR_RESPONSE);
-  }
-
-  static HttpResponse requestProcessingErrorResponse(String path, Throwable throwable) {
-    LOG.error("Gateway error processing {}", path, throwable);
-    return HttpResponse.of(
-        HttpStatus.BAD_GATEWAY,
-        MediaType.PLAIN_TEXT_UTF_8,
-        GATEWAY_REQUEST_PROCESSING_ERROR_RESPONSE);
-  }
-
-  private static HttpResponse payloadTooLargeResponse(String path, int maxRequestBytes) {
-    String errorMessage =
-        "gateway rejected %s because the request body exceeded the configured size limit of %s bytes%n"
-            .formatted(path, maxRequestBytes);
-    return HttpResponse.of(
-        HttpStatus.REQUEST_ENTITY_TOO_LARGE, MediaType.PLAIN_TEXT_UTF_8, errorMessage);
-  }
-
-  private static boolean containsCause(Throwable throwable, Class<? extends Throwable> causeType) {
-    for (Throwable current = throwable; current != null; current = current.getCause()) {
-      if (causeType.isInstance(current)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  private static WebClient newWebClient(URI baseUri, Duration requestTimeout) {
-    return WebClient.builder(baseUri.toString()).responseTimeout(requestTimeout).build();
   }
 }

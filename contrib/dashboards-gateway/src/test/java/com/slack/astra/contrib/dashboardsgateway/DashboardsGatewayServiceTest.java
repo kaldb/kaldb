@@ -1,13 +1,19 @@
 package com.slack.astra.contrib.dashboardsgateway;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.linecorp.armeria.client.WebClient;
 import com.linecorp.armeria.common.AggregatedHttpRequest;
 import com.linecorp.armeria.common.AggregatedHttpResponse;
+import com.linecorp.armeria.common.HttpData;
 import com.linecorp.armeria.common.HttpMethod;
 import com.linecorp.armeria.common.HttpRequest;
 import com.linecorp.armeria.common.HttpResponse;
@@ -21,7 +27,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -31,6 +40,32 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 class DashboardsGatewayServiceTest {
+  private static GatewayAuthorization.Dataset largeDataset() {
+    var mapping = AuthorizedSearch.object("{\"mappings\":{\"properties\":{}}}");
+    var caps = AuthorizedSearch.object("{\"fields\":{}}");
+    Set<String> names = new LinkedHashSet<>();
+    for (int i = 0; i < 400; i++) {
+      String name = "field_" + i;
+      names.add(name);
+      ((ObjectNode) mapping.path("mappings").path("properties"))
+          .putObject(name)
+          .put("type", "text");
+      ((ObjectNode) caps.get("fields")).putObject(name).putObject("text").put("type", "text");
+    }
+    return new GatewayAuthorization.Dataset(names, mapping, caps);
+  }
+
+  private static ObjectNode readerPermission(ObjectNode role) {
+    return (ObjectNode) role.path("reader").path("index_permissions").get(0);
+  }
+
+  private static void assertForwardedTo(
+      AggregatedHttpResponse response, String upstreamName, String expectedPath) {
+    assertEquals(HttpStatus.OK, response.status());
+    assertEquals(
+        upstreamName + " handled " + expectedPath, response.content(StandardCharsets.UTF_8));
+  }
+
   @TempDir Path temporaryDirectory;
 
   @Test
@@ -53,34 +88,18 @@ class DashboardsGatewayServiceTest {
         GatewayConfig.fromEnvironment(environment).security().caFile());
   }
 
-  private static GatewayAuthorization.Dataset largeDataset() {
-    var mapping = AuthorizedSearch.object("{\"mappings\":{\"properties\":{}}}");
-    var caps = AuthorizedSearch.object("{\"fields\":{}}");
-    Set<String> names = new java.util.LinkedHashSet<>();
-    for (int i = 0; i < 400; i++) {
-      String name = "field_" + i;
-      names.add(name);
-      ((com.fasterxml.jackson.databind.node.ObjectNode) mapping.path("mappings").path("properties"))
-          .putObject(name)
-          .put("type", "text");
-      ((com.fasterxml.jackson.databind.node.ObjectNode) caps.get("fields"))
-          .putObject(name)
-          .putObject("text")
-          .put("type", "text");
-    }
-    return new GatewayAuthorization.Dataset(names, mapping, caps);
-  }
-
   @ParameterizedTest
   @CsvSource({
-    "long,500",
-    "integer,-500",
-    "double,1.25",
-    "float,-1.25",
-    "boolean,true",
-    "boolean,false"
+    "long,500,500",
+    "integer,-500,-500",
+    "double,1.25,1.25",
+    "float,-1.25,-1.25",
+    "boolean,true,true",
+    "boolean,false,false",
+    "double,-.5,-0.5",
+    "float,-.5,-0.5"
   })
-  void rewritesScalarQueryStrings(String type, String literal) throws Exception {
+  void rewritesScalarQueryStrings(String type, String literal, String expected) throws Exception {
     var mapping =
         AuthorizedSearch.object(
             "{\"mappings\":{\"properties\":{\"status\":{\"type\":\"" + type + "\"}}}}");
@@ -94,7 +113,7 @@ class DashboardsGatewayServiceTest {
               "{\"query\":{\"" + kind + "\":{\"query\":\"status:" + literal + "\"}}}");
       var rewritten = AuthorizedSearch.search(input, dataset);
       assertEquals(
-          GatewayAuthorization.JSON.readTree(literal).toString(),
+          GatewayAuthorization.JSON.readTree(expected).toString(),
           rewritten
               .path("query")
               .path("bool")
@@ -157,10 +176,10 @@ class DashboardsGatewayServiceTest {
 
   @Test
   void boundsAdversarialWildcardAndSelectorWork() {
-    org.junit.jupiter.api.Assertions.assertThrows(
+    assertThrows(
         GatewayAuthorization.Rejected.class,
         () -> AuthorizedSearch.resolve("a".repeat(2049), Set.of("public")));
-    org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+    assertTimeoutPreemptively(
         Duration.ofMillis(500),
         () ->
             assertEquals(
@@ -169,12 +188,12 @@ class DashboardsGatewayServiceTest {
     var dataset = largeDataset();
     var selectors = GatewayAuthorization.JSON.createArrayNode();
     for (int i = 0; i < 2049; i++) selectors.add("field_0");
-    org.junit.jupiter.api.Assertions.assertThrows(
+    assertThrows(
         GatewayAuthorization.Rejected.class, () -> AuthorizedSearch.select(selectors, dataset));
-    org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+    assertTimeoutPreemptively(
         Duration.ofMillis(500),
         () ->
-            org.junit.jupiter.api.Assertions.assertThrows(
+            assertThrows(
                 GatewayAuthorization.Rejected.class,
                 () ->
                     AuthorizedSearch.select(
@@ -202,18 +221,14 @@ class DashboardsGatewayServiceTest {
           "secret":{"keyword":{"type":"keyword","searchable":true,"aggregatable":true}}}}
         """);
     var secondCaps = firstCaps.deepCopy();
-    ((com.fasterxml.jackson.databind.node.ObjectNode)
-            secondCaps.path("fields").path("body").path("keyword"))
+    ((ObjectNode) secondCaps.path("fields").path("body").path("keyword"))
         .put("searchable", false)
         .put("aggregatable", true);
     var first = new GatewayAuthorization.Dataset(Set.of("body", "off", "on"), mapping, firstCaps);
     var second = new GatewayAuthorization.Dataset(Set.of("body", "off", "on"), mapping, secondCaps);
     var plan =
         new AuthorizedSearch.Plan(
-            AuthorizedSearch.Kind.FIELD_CAPS,
-            java.util.List.of(),
-            Set.of("public", "private"),
-            false);
+            AuthorizedSearch.Kind.FIELD_CAPS, List.of(), Set.of("public", "private"), false);
     for (boolean reverse : new boolean[] {false, true}) {
       var decision =
           new GatewayAuthorization.Decision(
@@ -225,16 +240,15 @@ class DashboardsGatewayServiceTest {
       assertFalse(body.path("searchable").asBoolean());
       assertFalse(body.path("aggregatable").asBoolean());
       assertEquals(
-          GatewayAuthorization.JSON.valueToTree(java.util.List.of(reverse ? "public" : "private")),
+          GatewayAuthorization.JSON.valueToTree(List.of(reverse ? "public" : "private")),
           body.path("non_searchable_indices"));
       assertEquals(
-          GatewayAuthorization.JSON.valueToTree(java.util.List.of(reverse ? "private" : "public")),
+          GatewayAuthorization.JSON.valueToTree(List.of(reverse ? "private" : "public")),
           body.path("non_aggregatable_indices"));
       assertEquals(Set.of("public", "private"), GatewayAuthorization.strings(body.get("indices")));
       for (String flag : new String[] {"searchable", "aggregatable"}) {
         assertFalse(fields.path("off").path("keyword").path(flag).asBoolean());
-        org.junit.jupiter.api.Assertions.assertTrue(
-            fields.path("on").path("keyword").path(flag).asBoolean());
+        assertTrue(fields.path("on").path("keyword").path(flag).asBoolean());
         assertFalse(fields.path("off").path("keyword").has("non_" + flag + "_indices"));
         assertFalse(fields.path("on").path("keyword").has("non_" + flag + "_indices"));
       }
@@ -249,9 +263,7 @@ class DashboardsGatewayServiceTest {
   void boundsAggregateUnfieldedQueryExpansion() {
     var dataset = largeDataset();
     var input = AuthorizedSearch.object("{\"query\":{\"bool\":{\"should\":[]}}}");
-    var clauses =
-        (com.fasterxml.jackson.databind.node.ArrayNode)
-            input.path("query").path("bool").get("should");
+    var clauses = (ArrayNode) input.path("query").path("bool").get("should");
     clauses.add(AuthorizedSearch.object("{\"query_string\":{\"query\":\"alpha\"}}"));
     assertEquals(
         400,
@@ -264,8 +276,38 @@ class DashboardsGatewayServiceTest {
             .path("should")
             .size());
     for (int i = 1; i < 12; i++) clauses.add(clauses.get(0).deepCopy());
-    org.junit.jupiter.api.Assertions.assertThrows(
+    assertThrows(
         GatewayAuthorization.Rejected.class, () -> AuthorizedSearch.search(input, dataset));
+  }
+
+  @Test
+  void searchesCompatibleFieldsInWideMixedSchemas() {
+    var mapping = AuthorizedSearch.object("{\"mappings\":{\"properties\":{}}}");
+    var caps = AuthorizedSearch.object("{\"fields\":{}}");
+    Set<String> fields = new LinkedHashSet<>();
+    for (int i = 0; i < 2048; i++) {
+      String name = "field_" + i;
+      String type = i < 1024 ? "text" : "long";
+      fields.add(name);
+      ((ObjectNode) mapping.path("mappings").path("properties")).putObject(name).put("type", type);
+      ((ObjectNode) caps.get("fields")).putObject(name).putObject(type).put("type", type);
+    }
+    var dataset = new GatewayAuthorization.Dataset(fields, mapping, caps);
+    var input = AuthorizedSearch.object("{\"query\":{\"query_string\":{\"query\":\"alpha\"}}}");
+    assertEquals(
+        1024,
+        AuthorizedSearch.search(input, dataset).path("query").path("bool").path("should").size());
+    ((ObjectNode) input.path("query").path("query_string")).put("query", "500");
+    var clauses = AuthorizedSearch.search(input, dataset).path("query").path("bool").path("should");
+    assertEquals(2048, clauses.size());
+    int scalarMatches = 0;
+    for (var clause : clauses) {
+      if (clause.has("term")) {
+        assertEquals(500, clause.path("term").elements().next().asInt());
+        scalarMatches++;
+      }
+    }
+    assertEquals(1024, scalarMatches);
   }
 
   @Test
@@ -275,15 +317,13 @@ class DashboardsGatewayServiceTest {
       for (String required :
           new String[] {"index_patterns", "allowed_actions", "fls", "masked_fields"}) {
         var broken = baseline.deepCopy();
-        ((com.fasterxml.jackson.databind.node.ObjectNode)
-                broken.path("reader").path("index_permissions").get(0))
-            .remove(required);
+        readerPermission(broken).remove(required);
         h.roles = broken.toString();
         assertEquals(503, h.search(SecureHarness.USER).status().code(), required);
       }
       for (String required : new String[] {"cluster_permissions", "tenant_permissions"}) {
         var broken = baseline.deepCopy();
-        ((com.fasterxml.jackson.databind.node.ObjectNode) broken.get("reader")).remove(required);
+        ((ObjectNode) broken.get("reader")).remove(required);
         h.roles = broken.toString();
         assertEquals(503, h.search(SecureHarness.USER).status().code(), required);
       }
@@ -294,13 +334,13 @@ class DashboardsGatewayServiceTest {
   @Test
   void rejectsUnsupportedResultSemanticsBeforeKaldb() throws Exception {
     try (SecureHarness h = new SecureHarness(temporaryDirectory)) {
-      java.util.List<Integer> statuses = new java.util.ArrayList<>();
+      List<Integer> statuses = new ArrayList<>();
       for (String body :
           new String[] {
             "{\"post_filter\":{\"match_none\":{}}}",
             "{\"query\":{\"query_string\":{\"query\":\"alpha beta\",\"default_operator\":\"AND\"}}}"
           }) statuses.add(h.request("/public/_search", body).status().code());
-      assertEquals(java.util.List.of(400, 400), statuses);
+      assertEquals(List.of(400, 400), statuses);
       assertEquals(
           400,
           h.request(
@@ -319,7 +359,7 @@ class DashboardsGatewayServiceTest {
       var search = h.request("/public/_search?fields=secret", "{}");
       h.caps = "{\"indices\":[\"public\"],\"fields\":{\"body\":{\"text\":{\"type\":\"text\"}}}}";
       var hidden = h.request("/public/_field_caps?fields=secret", "{}");
-      org.junit.jupiter.api.Assertions.assertAll(
+      assertAll(
           () -> assertFalse(caps.contentUtf8().contains("secret")),
           () -> assertEquals(400, search.status().code()),
           () -> assertEquals(403, hidden.status().code()),
@@ -376,7 +416,7 @@ class DashboardsGatewayServiceTest {
       h.serviceIdentity = true;
       var response = h.request("/_search/scroll/context", "{}");
       assertEquals(200, response.status().code());
-      org.junit.jupiter.api.Assertions.assertTrue(response.contentUtf8().contains("native_scroll"));
+      assertTrue(response.contentUtf8().contains("native_scroll"));
       assertEquals(0, h.calls.get());
     }
   }
@@ -397,7 +437,7 @@ class DashboardsGatewayServiceTest {
             "/_mget",
             MediaType.JSON_UTF_8,
             "{\"docs\":[{\"_index\":\".kibana\",\"_id\":\"demo\"},{\"_index\":\"public\",\"_id\":\"1\"}]}");
-    org.junit.jupiter.api.Assertions.assertThrows(
+    assertThrows(
         GatewayAuthorization.Rejected.class,
         () -> AuthorizedSearch.inspect(mixed, Set.of("public")));
   }
@@ -476,7 +516,7 @@ class DashboardsGatewayServiceTest {
         GatewayAuthorization.parse(
             "{\"hits\":{\"hits\":[{\"_index\":\"public\",\"fields\":{\"body\":[{\"secret\":\"PRIVATE\"}]}}]}}"
                 .getBytes(StandardCharsets.UTF_8));
-    org.junit.jupiter.api.Assertions.assertThrows(
+    assertThrows(
         GatewayAuthorization.Rejected.class,
         () -> AuthorizedSearch.filteredSearch(response, "public", dataset));
   }
@@ -519,7 +559,7 @@ class DashboardsGatewayServiceTest {
       assertFalse(response.contentUtf8().contains("PRIVATE"));
       assertFalse(h.lastAstra.contentUtf8().contains("secret"));
       assertFalse(h.lastAstra.contentUtf8().contains("query_string"));
-      org.junit.jupiter.api.Assertions.assertTrue(h.lastAstra.contentUtf8().contains("body"));
+      assertTrue(h.lastAstra.contentUtf8().contains("body"));
       h.astraResponse =
           "{\"hits\":{\"hits\":[{\"_index\":\"private\",\"_source\":{\"secret\":\"PRIVATE\"}}]}}";
       assertEquals(503, h.request("/public/_search", "{}").status().code());
@@ -531,10 +571,7 @@ class DashboardsGatewayServiceTest {
     try (SecureHarness h = new SecureHarness(temporaryDirectory)) {
       for (String rule : new String[] {"secret", "~sec*", "~/secret/", "~customer"}) {
         var role = AuthorizedSearch.object(SecureHarness.ROLES);
-        ((com.fasterxml.jackson.databind.node.ObjectNode)
-                role.path("reader").path("index_permissions").get(0))
-            .putArray("fls")
-            .add(rule);
+        readerPermission(role).putArray("fls").add(rule);
         h.roles = role.toString();
         h.mapping =
             "{\"public\":{\"mappings\":{\"properties\":{\"body\":{\"type\":\"text\"},\"secret\":{\"type\":\"keyword\"},\"customer\":{\"properties\":{\"region\":{\"type\":\"keyword\"}}}}}}}";
@@ -571,7 +608,7 @@ class DashboardsGatewayServiceTest {
                           .set("accept-encoding", "gzip")
                           .contentType(MediaType.JSON_UTF_8)
                           .build(),
-                      com.linecorp.armeria.common.HttpData.ofUtf8("{}")))
+                      HttpData.ofUtf8("{}")))
               .aggregate()
               .join();
       assertEquals(200, response.status().code());
@@ -651,9 +688,7 @@ class DashboardsGatewayServiceTest {
       for (String policy :
           new String[] {"\"dls\":\"{\\\"match_all\\\":{}}\"", "\"masked_fields\":[\"secret\"]"}) {
         var role = AuthorizedSearch.object(SecureHarness.ROLES);
-        var permission =
-            (com.fasterxml.jackson.databind.node.ObjectNode)
-                role.path("reader").path("index_permissions").get(0);
+        var permission = readerPermission(role);
         permission.putArray("index_patterns").add("unrelated");
         permission.setAll(AuthorizedSearch.object("{" + policy + "}"));
         h.roles = role.toString();
@@ -772,14 +807,20 @@ class DashboardsGatewayServiceTest {
     assertFalse(body.contains("decoder blew up"));
   }
 
-  private static void assertForwardedTo(
-      AggregatedHttpResponse response, String upstreamName, String expectedPath) {
-    assertEquals(HttpStatus.OK, response.status());
-    assertEquals(
-        upstreamName + " handled " + expectedPath, response.content(StandardCharsets.UTF_8));
-  }
-
   private static final class GatewayHarness implements AutoCloseable {
+    private static Server newUpstreamServer(String upstreamName) {
+      return Server.builder()
+          .http(0)
+          .serviceUnder(
+              "/",
+              (ctx, req) ->
+                  HttpResponse.of(
+                      HttpStatus.OK,
+                      MediaType.PLAIN_TEXT_UTF_8,
+                      upstreamName + " handled " + req.path()))
+          .build();
+    }
+
     private final Server astraServer;
     private final Server openSearchServer;
     private final Server gatewayServer;
@@ -816,19 +857,6 @@ class DashboardsGatewayServiceTest {
       openSearchServer.stop().join();
       astraServer.stop().join();
     }
-
-    private static Server newUpstreamServer(String upstreamName) {
-      return Server.builder()
-          .http(0)
-          .serviceUnder(
-              "/",
-              (ctx, req) ->
-                  HttpResponse.of(
-                      HttpStatus.OK,
-                      MediaType.PLAIN_TEXT_UTF_8,
-                      upstreamName + " handled " + req.path()))
-          .build();
-    }
   }
 
   private static final class SecureHarness implements AutoCloseable {
@@ -836,6 +864,8 @@ class DashboardsGatewayServiceTest {
     static final String POLICY = "Basic cG9saWN5OnRlc3Q=";
     static final String PROBE =
         "{\"_shards\":{\"total\":1,\"successful\":1,\"failed\":0},\"timed_out\":false,\"hits\":{\"total\":{\"value\":0}}}";
+    static final String ROLES =
+        "{\"reader\":{\"cluster_permissions\":[],\"tenant_permissions\":[],\"index_permissions\":[{\"index_patterns\":[\"public\"],\"allowed_actions\":[\"read\"],\"fls\":[],\"masked_fields\":[]}]}}";
     final AtomicInteger calls = new AtomicInteger();
     final Server astra;
     final Server nativeServer;
@@ -843,8 +873,6 @@ class DashboardsGatewayServiceTest {
     final WebClient client;
     volatile int probeStatus = 200;
     volatile int policyStatus = 200;
-    static final String ROLES =
-        "{\"reader\":{\"cluster_permissions\":[],\"tenant_permissions\":[],\"index_permissions\":[{\"index_patterns\":[\"public\"],\"allowed_actions\":[\"read\"],\"fls\":[],\"masked_fields\":[]}]}}";
     volatile String roles = ROLES;
     volatile String probeBody = PROBE;
     volatile String caps =
@@ -948,9 +976,7 @@ class DashboardsGatewayServiceTest {
       if (authorization != null) headers.set("authorization", authorization);
       return client
           .execute(
-              HttpRequest.of(
-                  headers.build(),
-                  com.linecorp.armeria.common.HttpData.ofUtf8("{\"query\":{\"match_all\":{}}}")))
+              HttpRequest.of(headers.build(), HttpData.ofUtf8("{\"query\":{\"match_all\":{}}}")))
           .aggregate()
           .join();
     }
@@ -963,7 +989,7 @@ class DashboardsGatewayServiceTest {
                       .set("authorization", USER)
                       .contentType(MediaType.JSON_UTF_8)
                       .build(),
-                  com.linecorp.armeria.common.HttpData.ofUtf8(body)))
+                  HttpData.ofUtf8(body)))
           .aggregate()
           .join();
     }

@@ -200,8 +200,8 @@ and negated text terms are rejected. Explicit numeric and boolean field literals
 are rewritten as typed term queries; unsupported date literals and invalid or
 out-of-range scalar values return 400. Unfielded literals search visible text and
 keyword fields plus scalar fields that can parse the literal. Matching uses a
-work-limited glob, exact field names
-use set lookup, and each multi-search shares selector/query-expansion budgets.
+work-limited glob, exact field names use set lookup, and each multi-search shares
+selector/query-expansion budgets.
 The demo limits schemas and field selectors/query nodes to 2,048 and expanded
 text clauses to 4,096. Discovery accepts up to 32 index selectors of 128 characters.
 Native roles must include complete typed cluster/index/tenant permission arrays,
