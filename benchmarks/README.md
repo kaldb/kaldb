@@ -30,6 +30,20 @@ These synthetic single-thread measurements exclude HTTP/gzip, executor queueing,
 acknowledgments, and indexing. They are not service capacity or end-to-end latency measurements.
 Use the same machine, JVM, workload, and container state for before/after runs.
 
+An opt-in integration workload exercises the real HTTP endpoint with embedded Kafka and
+ZooKeeper. It sends ten warmup requests and 100 measured one-span requests with seeded
+idle gaps, writes individual latencies plus a JFR recording, and verifies all 110 spans
+eventually reach Kafka. It requires local socket access and is skipped during normal tests:
+
+```bash
+mvn -pl astra '-Dtest=OtlpTraceIngestApiTest#profilesIdleHttpIngestionWithEmbeddedKafka' \
+  -Dastra.otel.profile.output=/absolute/existing/directory/otel-http-baseline test
+```
+
+The output prefix produces `.json` and `.jfr` files. The latency samples include JFR overhead
+and HTTP client/server work. Default nontransactional HTTP success means producer submission;
+the separate delivery assertion is eventual, not an acknowledgment latency measurement.
+
 Add JMH Dependencies
 
 To run it we can use:

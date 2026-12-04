@@ -3,6 +3,8 @@
 
 import argparse
 from collections import Counter
+from datetime import datetime, timedelta
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -23,7 +25,6 @@ def summarize(java, recording):
     events = json.loads(result.stdout)["recording"]["events"]
     # The first allocation sample can carry weight from before recording began.
     # Exclude the first second and non-workload threads from the sampled summary.
-    from datetime import datetime, timedelta
     cutoff = min(datetime.fromisoformat(e["values"]["startTime"]) for e in events) + timedelta(seconds=1)
     for event in events:
         value = event["values"]
@@ -75,11 +76,15 @@ def main():
     if args.profile:
         command += ["-prof", "jfr:dir=" + str(output / "profiles")]
     command += extra
+    with jar.open("rb") as jar_file:
+        jar_digest = hashlib.file_digest(jar_file, "sha256").hexdigest()
     metadata = {
         "revision": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip(),
         "git_status": subprocess.check_output(["git", "status", "--porcelain"], cwd=root, text=True),
         "java": subprocess.run([str(java), "-version"], capture_output=True, text=True, check=True).stderr,
         "platform": platform.platform(), "logical_cpus": os.cpu_count(), "command": command,
+        "benchmark_jar_sha256": jar_digest,
+        "started_at": datetime.now().astimezone().isoformat(),
     }
     (output / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
     with (output / "console.log").open("w") as log:

@@ -12,6 +12,8 @@ import brave.Tracing;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.InvalidProtocolBufferException;
 import com.google.protobuf.util.JsonFormat;
+import com.linecorp.armeria.client.ClientFactory;
+import com.linecorp.armeria.client.WebClient;
 import com.linecorp.armeria.common.AggregatedHttpRequest;
 import com.linecorp.armeria.common.AggregatedHttpResponse;
 import com.linecorp.armeria.common.HttpData;
@@ -19,6 +21,7 @@ import com.linecorp.armeria.common.HttpMethod;
 import com.linecorp.armeria.common.MediaType;
 import com.linecorp.armeria.common.RequestHeaders;
 import com.linecorp.armeria.common.RequestHeadersBuilder;
+import com.linecorp.armeria.server.Server;
 import com.slack.astra.bulkIngestApi.BulkIngestKafkaProducer;
 import com.slack.astra.bulkIngestApi.BulkIngestResponse;
 import com.slack.astra.bulkIngestApi.DatasetRateLimitingService;
@@ -47,10 +50,16 @@ import io.opentelemetry.proto.trace.v1.ResourceSpans;
 import io.opentelemetry.proto.trace.v1.ScopeSpans;
 import io.opentelemetry.proto.trace.v1.Span;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
+import java.util.Random;
+import jdk.jfr.Configuration;
+import jdk.jfr.Recording;
 import org.apache.curator.test.TestingServer;
 import org.apache.curator.x.async.AsyncCuratorFramework;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
@@ -60,6 +69,7 @@ import org.apache.kafka.common.TopicPartition;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 class OtlpTraceIngestApiTest {
   private static final String TRACE_DATASET = "otel_traces";
@@ -429,6 +439,62 @@ class OtlpTraceIngestApiTest {
 
     assertSuccessfulOtlpResponse(firstResponse, MediaType.X_PROTOBUF);
     assertResponse(secondResponse, TOO_MANY_REQUESTS.code(), 0, 0, "rate limit exceeded");
+  }
+
+  @Test
+  @EnabledIfSystemProperty(named = "astra.otel.profile.output", matches = ".+")
+  void profilesIdleHttpIngestionWithEmbeddedKafka() throws Exception {
+    Path output = Path.of(System.getProperty("astra.otel.profile.output"));
+    byte[] request = traceRequest("frontend", "GET /api").toByteArray();
+    Server server = Server.builder().http(0).annotatedService(otlpTraceIngestApi).build();
+    server.start().join();
+    try (ClientFactory factory = ClientFactory.builder().build();
+        KafkaConsumer<String, byte[]> consumer = getTestKafkaConsumer();
+        Recording recording = new Recording(Configuration.getConfiguration("profile"))) {
+      WebClient client =
+          WebClient.builder("http://127.0.0.1:" + server.activeLocalPort())
+              .factory(factory)
+              .build();
+      RequestHeaders headers =
+          RequestHeaders.builder(HttpMethod.POST, "/v1/traces")
+              .contentType(MediaType.X_PROTOBUF)
+              .build();
+      for (int i = 0; i < 10; i++) {
+        assertThat(client.execute(headers, request).aggregate().join().status()).isEqualTo(OK);
+      }
+      Random random = new Random(42);
+      long[] latencyNanos = new long[100];
+      recording.enable("jdk.ThreadSleep").withThreshold(Duration.ZERO);
+      recording.enable("jdk.ThreadPark").withThreshold(Duration.ofMillis(1));
+      recording.start();
+      for (int i = 0; i < latencyNanos.length; i++) {
+        Thread.sleep(1 + random.nextInt(75));
+        long start = System.nanoTime();
+        AggregatedHttpResponse response = client.execute(headers, request).aggregate().join();
+        latencyNanos[i] = System.nanoTime() - start;
+        assertThat(response.status()).isEqualTo(OK);
+      }
+      recording.stop();
+      recording.dump(Path.of(output + ".jfr"));
+      // HTTP success is submission to the nontransactional producer, not broker acknowledgment.
+      // Independently verify all 110 spans eventually reached the embedded broker.
+      validateOffset(consumer, 110);
+      Files.writeString(
+          Path.of(output + ".json"),
+          new com.fasterxml.jackson.databind.ObjectMapper()
+              .writeValueAsString(
+                  Map.of(
+                      "latency_nanos",
+                      latencyNanos,
+                      "eventually_delivered_spans",
+                      110,
+                      "producer_sleep_ms",
+                      System.getProperty("astra.bulkIngest.producerSleepMs", "50"),
+                      "seed",
+                      42)));
+    } finally {
+      server.stop().join();
+    }
   }
 
   private AggregatedHttpResponse ingest(
