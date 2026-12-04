@@ -37,14 +37,12 @@ Issues labelled `good first issue`.
 
 For your contribution to be accepted:
 
-- [x] You must have signed the [Contributor License Agreement (CLA)](https://cla.salesforce.com/sign-cla).
+- [x] You must have the right to submit your contribution and agree to license it under the [Apache License, Version 2.0](../LICENSE).
 - [x] The test suite must be complete and pass.
 - [x] The changes must be approved by code review.
 - [x] Commits should be atomic and messages must be descriptive. Related issues should be mentioned by Issue number.
 
 If the contribution doesn't meet the above criteria, you may fail our automated checks or a maintainer will discuss it with you. You can continue to improve a Pull Request by adding commits to the branch from which the PR was created.
-
-[Interested in knowing more about effective pull requests?](https://slack.engineering/on-empathy-pull-requests-979e4257d158#.awxtvmb2z)
 
 ## Creating a Pull Request
 

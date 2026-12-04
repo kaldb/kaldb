@@ -1063,7 +1063,7 @@ public class LogIndexSearcherImplTest {
   }
 
   @Test
-  @Disabled // todo - re-enable when multi-tenancy is supported - slackhq/astra/issues/223
+  @Disabled // TODO: re-enable when multi-tenancy is supported.
   public void testIndexBoundSearch() throws IOException {
     Instant time = Instant.ofEpochSecond(1593365471);
     strictLogStore.logStore.addMessage(SpanUtil.makeSpan(1, time));
@@ -2544,7 +2544,7 @@ public class LogIndexSearcherImplTest {
   }
 
   @Test
-  @Disabled // todo - re-enable when multi-tenancy is supported - slackhq/astra/issues/223
+  @Disabled // TODO: re-enable when multi-tenancy is supported.
   public void testMissingIndexSearch() throws IOException {
     Instant time = Instant.ofEpochSecond(1593365471);
     loadTestData(time);
