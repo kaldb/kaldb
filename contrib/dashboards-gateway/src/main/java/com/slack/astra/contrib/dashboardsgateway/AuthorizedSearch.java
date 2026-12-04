@@ -228,33 +228,37 @@ final class AuthorizedSearch {
   static Map<String, String> validateParameters(String path, Kind kind) {
     Map<String, String> parameters = new LinkedHashMap<>();
     if (!path.contains("?")) return parameters;
-    for (String pair : path.split("\\?", 2)[1].split("&")) {
-      String[] parts = pair.split("=", 2);
-      String name = URLDecoder.decode(parts[0], StandardCharsets.UTF_8);
-      if (!Set.of(
-                  "preference",
-                  "pretty",
-                  "rest_total_hits_as_int",
-                  "ignore_unavailable",
-                  "ignore_throttled",
-                  "allow_no_indices",
-                  "expand_wildcards",
-                  "max_concurrent_shard_requests",
-                  "typed_keys",
-                  "track_total_hits",
-                  "timeout",
-                  "fields",
-                  "include_unmapped",
-                  "startTimeEpochMs",
-                  "endTimeEpochMs")
-              .contains(name)
-          || parameters.containsKey(name)
-          || parts.length != 2) throw bad();
-      if (Set.of("fields", "include_unmapped").contains(name) && kind != Kind.FIELD_CAPS)
-        throw bad();
-      String value = URLDecoder.decode(parts[1], StandardCharsets.UTF_8);
-      if (value.length() > 2048) throw bad();
-      parameters.put(name, value);
+    try {
+      for (String pair : path.split("\\?", 2)[1].split("&")) {
+        String[] parts = pair.split("=", 2);
+        String name = URLDecoder.decode(parts[0], StandardCharsets.UTF_8);
+        if (!Set.of(
+                    "preference",
+                    "pretty",
+                    "rest_total_hits_as_int",
+                    "ignore_unavailable",
+                    "ignore_throttled",
+                    "allow_no_indices",
+                    "expand_wildcards",
+                    "max_concurrent_shard_requests",
+                    "typed_keys",
+                    "track_total_hits",
+                    "timeout",
+                    "fields",
+                    "include_unmapped",
+                    "startTimeEpochMs",
+                    "endTimeEpochMs")
+                .contains(name)
+            || parameters.containsKey(name)
+            || parts.length != 2) throw bad();
+        if (Set.of("fields", "include_unmapped").contains(name) && kind != Kind.FIELD_CAPS)
+          throw bad();
+        String value = URLDecoder.decode(parts[1], StandardCharsets.UTF_8);
+        if (value.length() > 2048) throw bad();
+        parameters.put(name, value);
+      }
+    } catch (IllegalArgumentException e) {
+      throw bad();
     }
     return parameters;
   }

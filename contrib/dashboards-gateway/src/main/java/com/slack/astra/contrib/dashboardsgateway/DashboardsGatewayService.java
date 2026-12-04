@@ -139,6 +139,7 @@ final class DashboardsGatewayService implements HttpService {
             "{\"error\":\"" + rejection.getMessage() + "\"}");
       }
     }
+    LOG.error("Native authorization failed", failure);
     return HttpResponse.of(
         HttpStatus.SERVICE_UNAVAILABLE,
         MediaType.JSON_UTF_8,
@@ -182,9 +183,9 @@ final class DashboardsGatewayService implements HttpService {
                           AuthorizedSearch.filterResponse(response, plan, decision).toString()))
           .exceptionally(
               throwable ->
-                  plan == null
-                      ? gatewayErrorResponse(upstreamUri, throwable)
-                      : authorizationFailure(throwable));
+                  containsCause(throwable, GatewayAuthorization.Rejected.class)
+                      ? authorizationFailure(throwable)
+                      : gatewayErrorResponse(upstreamUri, throwable));
     } catch (Exception e) {
       return CompletableFuture.completedFuture(gatewayErrorResponse(upstreamUri, e));
     }
@@ -217,7 +218,7 @@ final class DashboardsGatewayService implements HttpService {
                   || lowerCaseName.contains("opensearch")
                   || Set.of("x-user", "x-roles", "remote-user").contains(lowerCaseName)
                   || (toKaldb
-                      && Set.of("authorization", "cookie", "securitytenant")
+                      && Set.of("authorization", "cookie", "securitytenant", "accept-encoding")
                           .contains(lowerCaseName)))) return;
           requestHeadersBuilder.add(name, header.getValue());
         });

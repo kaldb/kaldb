@@ -196,8 +196,7 @@ final class GatewayAuthorization {
                   .encodeToString((user + ":" + password).getBytes(StandardCharsets.UTF_8));
       var builder =
           WebClient.builder(config.openSearchUri().toString())
-              .responseTimeout(config.requestTimeout())
-              .maxResponseLength(config.maxRequestBytes());
+              .responseTimeout(config.requestTimeout());
       if (config.security().caFile() != null) {
         builder.factory(
             ClientFactory.builder()

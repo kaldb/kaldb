@@ -15,6 +15,7 @@ import com.linecorp.armeria.common.HttpStatus;
 import com.linecorp.armeria.common.MediaType;
 import com.linecorp.armeria.common.RequestHeaders;
 import com.linecorp.armeria.server.Server;
+import com.linecorp.armeria.server.encoding.EncodingService;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -555,6 +556,77 @@ class DashboardsGatewayServiceTest {
   }
 
   @Test
+  void projectsSecuredSearchResponsesWhenClientAcceptsGzip() throws Exception {
+    try (SecureHarness h = new SecureHarness(temporaryDirectory)) {
+      h.astraResponse =
+          "{\"hits\":{\"hits\":[{\"_index\":\"public\",\"_source\":{\"body\":\""
+              + "visible".repeat(1000)
+              + "\"}}]}}";
+      var response =
+          h.client
+              .execute(
+                  HttpRequest.of(
+                      RequestHeaders.builder(HttpMethod.POST, "/public/_search")
+                          .set("authorization", SecureHarness.USER)
+                          .set("accept-encoding", "gzip")
+                          .contentType(MediaType.JSON_UTF_8)
+                          .build(),
+                      com.linecorp.armeria.common.HttpData.ofUtf8("{}")))
+              .aggregate()
+              .join();
+      assertEquals(200, response.status().code());
+      assertEquals(
+          "visible".repeat(1000),
+          AuthorizedSearch.object(response.contentUtf8())
+              .path("hits")
+              .path("hits")
+              .get(0)
+              .path("_source")
+              .path("body")
+              .asText());
+      assertFalse(h.lastAstra.headers().contains("accept-encoding"));
+    }
+  }
+
+  @Test
+  void reportsAstraTransportFailuresAsGatewayErrors() throws Exception {
+    try (SecureHarness h = new SecureHarness(temporaryDirectory)) {
+      h.astra.stop().join();
+      var response = h.request("/public/_search", "{}");
+      assertEquals(502, response.status().code());
+      assertEquals("gateway upstream request failed\n", response.contentUtf8());
+    }
+  }
+
+  @Test
+  void nativeResponsesCanExceedTheRequestBodyLimit() throws Exception {
+    try (SecureHarness h = new SecureHarness(temporaryDirectory)) {
+      h.roles += " ".repeat(2048);
+      assertEquals(200, h.search(SecureHarness.USER).status().code());
+      h.accountResponse = "{\"user_name\":\"" + "reader".repeat(1000) + "\"}";
+      var response = h.request("/_plugins/_security/api/account", "{}");
+      assertEquals(200, response.status().code());
+      assertEquals(h.accountResponse, response.contentUtf8());
+    }
+  }
+
+  @Test
+  void rejectsMalformedParameterEscapesAsBadRequests() {
+    for (String path :
+        new String[] {
+          "/public/_search?preference=%zz", "/public/_search?%zz=value",
+          "/public/_search?preference=%", "/public/_search?%=value"
+        }) {
+      assertEquals(
+          HttpStatus.BAD_REQUEST,
+          assertThrows(
+                  GatewayAuthorization.Rejected.class,
+                  () -> AuthorizedSearch.validateParameters(path, AuthorizedSearch.Kind.SEARCH))
+              .status);
+    }
+  }
+
+  @Test
   void securedRequestsFailClosedOnIndexAndPolicyFailures() throws Exception {
     try (SecureHarness h = new SecureHarness(temporaryDirectory)) {
       h.probeStatus = 403;
@@ -785,6 +857,7 @@ class DashboardsGatewayServiceTest {
     volatile String astraResponse = "{\"hits\":{\"total\":{\"value\":0},\"hits\":[]}}";
     volatile boolean spoofSeen;
     volatile boolean serviceIdentity;
+    volatile String accountResponse = "{\"user_name\":\"actual-reader\"}";
 
     SecureHarness(Path directory) throws Exception {
       astra =
@@ -802,6 +875,7 @@ class DashboardsGatewayServiceTest {
                                     return HttpResponse.of(
                                         HttpStatus.OK, MediaType.JSON_UTF_8, astraResponse);
                                   })))
+              .decorator(EncodingService.builder().newDecorator())
               .build();
       nativeServer =
           Server.builder()
@@ -835,8 +909,7 @@ class DashboardsGatewayServiceTest {
                     if (ctx.path().startsWith("/_search/scroll"))
                       return HttpResponse.of(MediaType.JSON_UTF_8, "{\"native_scroll\":true}");
                     if (ctx.path().equals("/_plugins/_security/api/account"))
-                      return HttpResponse.of(
-                          MediaType.JSON_UTF_8, "{\"user_name\":\"actual-reader\"}");
+                      return HttpResponse.of(MediaType.JSON_UTF_8, accountResponse);
                     if (ctx.path().endsWith("/_search"))
                       return HttpResponse.of(
                           HttpStatus.valueOf(probeStatus), MediaType.JSON_UTF_8, probeBody);
@@ -858,7 +931,7 @@ class DashboardsGatewayServiceTest {
               "127.0.0.1",
               0,
               Duration.ofSeconds(3),
-              1024 * 1024,
+              1024,
               new GatewayConfig.Security(credentials, null, Set.of("public", "private")));
       gateway =
           Server.builder().http(0).serviceUnder("/", new DashboardsGatewayService(config)).build();
