@@ -185,6 +185,36 @@ class OtlpTraceRequestParserTest {
   }
 
   @Test
+  void preservesUnsignedHexIdsAndEmptyRootIds() throws Exception {
+    Span child =
+        span("child").toBuilder()
+            .setTraceId(ByteString.copyFrom(new byte[] {0, 15, 16, 127, -128, -1, -85, -51}))
+            .setSpanId(ByteString.copyFrom(new byte[] {-1, -128, 0, 1}))
+            .setParentSpanId(ByteString.copyFrom(new byte[] {-85, -51, -17}))
+            .build();
+    ExportTraceServiceRequest request =
+        ExportTraceServiceRequest.newBuilder()
+            .addResourceSpans(
+                ResourceSpans.newBuilder()
+                    .addScopeSpans(
+                        ScopeSpans.newBuilder()
+                            .addSpans(child)
+                            .addSpans(Span.getDefaultInstance())))
+            .build();
+
+    List<Trace.Span> spans =
+        OtlpTraceRequestParser.parseProtobuf(
+                request.toByteArray(), TRACE_DATASET, Schema.IngestSchema.getDefaultInstance())
+            .get(TRACE_DATASET);
+    assertThat(spans.getFirst().getTraceId().toStringUtf8()).isEqualTo("000f107f80ffabcd");
+    assertThat(spans.getFirst().getId().toStringUtf8()).isEqualTo("ff800001");
+    assertThat(spans.getFirst().getParentId().toStringUtf8()).isEqualTo("abcdef");
+    assertThat(spans.getLast().getTraceId()).isEqualTo(ByteString.EMPTY);
+    assertThat(spans.getLast().getId()).isEqualTo(ByteString.EMPTY);
+    assertThat(spans.getLast().getParentId()).isEqualTo(ByteString.EMPTY);
+  }
+
+  @Test
   void routesAllServicesToConfiguredTraceDataset() throws Exception {
     ExportTraceServiceRequest request =
         ExportTraceServiceRequest.newBuilder()

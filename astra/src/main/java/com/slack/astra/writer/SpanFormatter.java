@@ -10,7 +10,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -163,7 +162,7 @@ public class SpanFormatter {
         }
         Trace.KeyValue additionalKV =
             makeTraceKV(
-                String.format("%s.%s", key, additionalField.getKey()),
+                key + "." + additionalField.getKey(),
                 value,
                 additionalField.getValue().getType(),
                 false);
@@ -186,20 +185,23 @@ public class SpanFormatter {
           .forEach(
               (key1, value1) -> {
                 List<Trace.KeyValue> nestedValues =
-                    convertKVtoProtoDefault(String.format("%s.%s", key, key1), value1, schema);
+                    convertKVtoProtoDefault(key + "." + key1, value1, schema);
                 tags.addAll(nestedValues);
               });
     } else if (value instanceof String || value instanceof List) {
-      Optional<Schema.DefaultField> defaultStringField =
-          schema.getDefaultsMap().values().stream()
-              .filter((defaultField) -> defaultField.getMatchMappingType().equals("string"))
-              .findFirst();
+      Schema.DefaultField defaultStringField = null;
+      for (Schema.DefaultField candidate : schema.getDefaultsMap().values()) {
+        if (candidate.getMatchMappingType().equals("string")) {
+          defaultStringField = candidate;
+          break;
+        }
+      }
 
-      if (defaultStringField.isPresent()) {
-        Schema.SchemaFieldType fieldType = defaultStringField.get().getMapping().getType();
+      if (defaultStringField != null) {
+        Schema.SchemaFieldType fieldType = defaultStringField.getMapping().getType();
         tags.add(makeTraceKV(key, value, fieldType, true));
         for (Map.Entry<String, Schema.SchemaField> additionalField :
-            defaultStringField.get().getMapping().getFieldsMap().entrySet()) {
+            defaultStringField.getMapping().getFieldsMap().entrySet()) {
           // skip conditions
           if (additionalField.getValue().getIgnoreAbove() > 0
               && additionalField.getValue().getType() == Schema.SchemaFieldType.KEYWORD
@@ -208,11 +210,7 @@ public class SpanFormatter {
           }
           Schema.SchemaFieldType additionalFieldType = additionalField.getValue().getType();
           Trace.KeyValue additionalKV =
-              makeTraceKV(
-                  String.format("%s.%s", key, additionalField.getKey()),
-                  value,
-                  additionalFieldType,
-                  true);
+              makeTraceKV(key + "." + additionalField.getKey(), value, additionalFieldType, true);
           tags.add(additionalKV);
         }
       } else {

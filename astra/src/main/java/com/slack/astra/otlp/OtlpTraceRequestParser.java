@@ -25,7 +25,6 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import org.apache.commons.codec.binary.Hex;
 
@@ -40,6 +39,8 @@ public final class OtlpTraceRequestParser {
   private static final String RESOURCE_PREFIX = "resource.";
   private static final String SCOPE_PREFIX = "scope.";
   private static final String SERVICE_NAME = LogMessage.ReservedField.SERVICE_NAME.fieldName;
+  private static final byte[] HEX_DIGITS =
+      "0123456789abcdef".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
 
   /**
    * Parses an OTLP protobuf trace export request into spans keyed by the configured trace dataset.
@@ -119,7 +120,14 @@ public final class OtlpTraceRequestParser {
   private static Map<String, List<Trace.Span>> convert(
       ExportTraceServiceRequest request, String traceDatasetName, Schema.IngestSchema schema) {
     String normalizedDatasetName = normalizeTraceDatasetName(traceDatasetName);
-    List<Trace.Span> spans = new ArrayList<>();
+    Trace.KeyValue datasetTag = keywordTag(SERVICE_NAME, normalizedDatasetName);
+    int spanCount = 0;
+    for (ResourceSpans resourceSpans : request.getResourceSpansList()) {
+      for (ScopeSpans scopeSpans : resourceSpans.getScopeSpansList()) {
+        spanCount += scopeSpans.getSpansCount();
+      }
+    }
+    List<Trace.Span> spans = new ArrayList<>(spanCount);
 
     for (ResourceSpans resourceSpans : request.getResourceSpansList()) {
       List<Trace.KeyValue> resourceTags = resourceTags(resourceSpans.getResource(), schema);
@@ -128,7 +136,7 @@ public final class OtlpTraceRequestParser {
         List<Trace.KeyValue> scopeTags = scopeTags(scopeSpans.getScope(), schema);
 
         for (Span span : scopeSpans.getSpansList()) {
-          spans.add(convertSpan(span, normalizedDatasetName, resourceTags, scopeTags, schema));
+          spans.add(convertSpan(span, datasetTag, resourceTags, scopeTags, schema));
         }
       }
     }
@@ -138,31 +146,44 @@ public final class OtlpTraceRequestParser {
 
   private static Trace.Span convertSpan(
       Span otlpSpan,
-      String traceDatasetName,
+      Trace.KeyValue datasetTag,
       List<Trace.KeyValue> resourceTags,
       List<Trace.KeyValue> scopeTags,
       Schema.IngestSchema schema) {
     Trace.Span.Builder spanBuilder =
         Trace.Span.newBuilder()
-            .setTraceId(
-                ByteString.copyFromUtf8(Hex.encodeHexString(otlpSpan.getTraceId().toByteArray())))
-            .setId(ByteString.copyFromUtf8(Hex.encodeHexString(otlpSpan.getSpanId().toByteArray())))
+            .setTraceId(hexId(otlpSpan.getTraceId()))
+            .setId(hexId(otlpSpan.getSpanId()))
             .setName(otlpSpan.getName())
             .setTimestamp(nanosToMicros(otlpSpan.getStartTimeUnixNano()))
             .setDuration(durationMicros(otlpSpan));
 
     if (!otlpSpan.getParentSpanId().isEmpty()) {
-      spanBuilder.setParentId(
-          ByteString.copyFromUtf8(Hex.encodeHexString(otlpSpan.getParentSpanId().toByteArray())));
+      spanBuilder.setParentId(hexId(otlpSpan.getParentSpanId()));
     }
 
-    spanBuilder.addTags(keywordTag(SERVICE_NAME, traceDatasetName));
+    spanBuilder.addTags(datasetTag);
     spanBuilder.addAllTags(resourceTags);
     spanBuilder.addAllTags(scopeTags);
     addSpanMetadataTags(spanBuilder, otlpSpan, schema);
-    spanBuilder.addAllTags(attributesToTags(otlpSpan.getAttributesList(), "", schema));
+    for (KeyValue attribute : otlpSpan.getAttributesList()) {
+      if (!attribute.getKey().isBlank()) {
+        addConvertedTags(
+            spanBuilder, attribute.getKey(), anyValueToObject(attribute.getValue()), schema);
+      }
+    }
 
     return spanBuilder.build();
+  }
+
+  private static ByteString hexId(ByteString id) {
+    byte[] hex = new byte[id.size() * 2];
+    for (int i = 0; i < id.size(); i++) {
+      int value = id.byteAt(i) & 0xff;
+      hex[i * 2] = HEX_DIGITS[value >>> 4];
+      hex[i * 2 + 1] = HEX_DIGITS[value & 0xf];
+    }
+    return ByteString.copyFrom(hex);
   }
 
   private static void addSpanMetadataTags(
@@ -253,7 +274,15 @@ public final class OtlpTraceRequestParser {
   }
 
   private static String spanKind(Span.SpanKind kind) {
-    return kind.name().replace("SPAN_KIND_", "").toLowerCase(Locale.ROOT);
+    return switch (kind) {
+      case SPAN_KIND_UNSPECIFIED -> "unspecified";
+      case SPAN_KIND_INTERNAL -> "internal";
+      case SPAN_KIND_SERVER -> "server";
+      case SPAN_KIND_CLIENT -> "client";
+      case SPAN_KIND_PRODUCER -> "producer";
+      case SPAN_KIND_CONSUMER -> "consumer";
+      case UNRECOGNIZED -> "unrecognized";
+    };
   }
 
   private static long nanosToMicros(long nanos) {
