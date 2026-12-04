@@ -8,7 +8,7 @@
     <section-starting-page>
         <title>Discover Astra</title>
         <description>
-            Astra is a structured log search and analytics engine developed by Slack and Salesforce
+            KalDB is a cloud-native search and analytics engine for log, trace, and audit data
         </description>
 
         <spotlight>

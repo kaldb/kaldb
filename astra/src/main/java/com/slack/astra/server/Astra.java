@@ -243,8 +243,7 @@ public class Astra {
               meterRegistry,
               requestTimeout,
               Duration.ofMillis(astraConfig.getQueryConfig().getDefaultQueryTimeoutMs()));
-      // todo - close the astraDistributedQueryService once done (depends on
-      // https://github.com/slackhq/astra/pull/564)
+      // TODO: close astraDistributedQueryService when the query server shuts down.
       final int serverPort = astraConfig.getQueryConfig().getServerConfig().getServerPort();
 
       GraphConfig graphConfig = GraphConfig.DEFAULT;

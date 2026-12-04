@@ -8,25 +8,24 @@
             <color-preset>contrast</color-preset>
             <header-logo>../assets/images/logo.svg</header-logo>
             <custom-favicons>../assets/images/favicon-32.png</custom-favicons>
-            <product-web-url>https://slackhq.github.io/astra</product-web-url>
-            <download-title>Astra Github</download-title>
-            <download-page>https://github.com/slackhq/astra</download-page>
+            <product-web-url>https://kaldb.com/</product-web-url>
+            <download-title>KalDB GitHub</download-title>
+            <download-page>https://github.com/kaldb/kaldb</download-page>
             <showDownloadButton>true</showDownloadButton>
             <offline-docs>true</offline-docs>
             <noindex-content>false</noindex-content>
             <include-in-head>include_head.html</include-in-head>
             <enable-browser-edits>true</enable-browser-edits>
-            <browser-edits-url>https://github.com/slackhq/astra/edit/master/docs/</browser-edits-url>
-            <generate-sitemap-url-prefix>https://slackhq.github.io/astra/</generate-sitemap-url-prefix>
-            <web-root>https://slackhq.github.io/astra/</web-root>
+            <browser-edits-url>https://github.com/kaldb/kaldb/edit/kaldb-main/docs/</browser-edits-url>
+            <generate-sitemap-url-prefix>https://kaldb.com/docs/</generate-sitemap-url-prefix>
+            <web-root>https://kaldb.com/docs/</web-root>
         </variables>
         <sitemap priority="0.35" change-frequency="monthly"/>
     </build-profile>
     <footer>
-        <copyright>Slack 2024</copyright>
-        <social type="blog" href="https://slack.engineering/">Slack engineering</social>
-        <link href="https://github.com/slackhq">Slack Github</link>
-        <link href="https://github.com/slackhq/astra/issues">Issue tracker</link>
+        <copyright>KalDB contributors</copyright>
+        <link href="https://github.com/kaldb">KalDB GitHub</link>
+        <link href="https://github.com/kaldb/kaldb/issues">Issue tracker</link>
     </footer>
 
 </buildprofiles>
