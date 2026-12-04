@@ -169,6 +169,8 @@ services:
       # Node specific settings
       - NODE_ROLES=MANAGER
       - ASTRA_MANAGER_SERVER_ADDRESS=astra_manager
+      # The local stack has one Kafka partition and one indexer.
+      - ASTRA_MANAGER_API_MIN_NUMBER_OF_PARTITIONS=1
       # Shared settings
       - ASTRA_ZK_CONNECTION_STRING=zookeeper:2181
       - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
