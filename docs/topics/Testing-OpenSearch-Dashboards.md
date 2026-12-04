@@ -195,7 +195,12 @@ demo verifies real KalDB fixtures and zero upstream calls for denied requests.
 `post_filter` and query-string operator/options are rejected because the bounded
 backend path cannot preserve their semantics. Literal query strings support only
 `query`, `fields`, and `default_field`. URL `fields` is accepted and authorized
-only for field capabilities. Matching uses a work-limited glob, exact field names
+only for field capabilities. Query-string boolean operators (`AND`, `OR`, `NOT`)
+and negated text terms are rejected. Explicit numeric and boolean field literals
+are rewritten as typed term queries; unsupported date literals and invalid or
+out-of-range scalar values return 400. Unfielded literals search visible text and
+keyword fields plus scalar fields that can parse the literal. Matching uses a
+work-limited glob, exact field names
 use set lookup, and each multi-search shares selector/query-expansion budgets.
 The demo limits schemas and field selectors/query nodes to 2,048 and expanded
 text clauses to 4,096. Discovery accepts up to 32 index selectors of 128 characters.

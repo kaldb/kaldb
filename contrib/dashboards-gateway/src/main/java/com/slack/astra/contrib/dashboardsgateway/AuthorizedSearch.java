@@ -300,6 +300,34 @@ final class AuthorizedSearch {
     if (!dataset.fields().contains(name)) throw forbidden();
   }
 
+  static JsonNode scalarLiteral(String type, String text) {
+    var factory = GatewayAuthorization.JSON.getNodeFactory();
+    if (type.equals("boolean")) {
+      if (!text.equals("true") && !text.equals("false")) throw bad();
+      return factory.booleanNode(Boolean.parseBoolean(text));
+    }
+    if (!text.matches("-?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE]-?[0-9]+)?")) throw bad();
+    try {
+      return switch (type) {
+        case "long" -> factory.numberNode(Long.parseLong(text));
+        case "integer" -> factory.numberNode(Integer.parseInt(text));
+        case "double" -> {
+          double value = Double.parseDouble(text);
+          if (!Double.isFinite(value)) throw bad();
+          yield factory.numberNode(value);
+        }
+        case "float" -> {
+          float value = Float.parseFloat(text);
+          if (!Float.isFinite(value)) throw bad();
+          yield factory.numberNode(value);
+        }
+        default -> throw bad();
+      };
+    } catch (NumberFormatException e) {
+      throw bad();
+    }
+  }
+
   static ObjectNode query(
       JsonNode node, GatewayAuthorization.Dataset dataset, int depth, Budget budget) {
     if (--budget.queryNodes < 0 || depth > 20 || !node.isObject() || node.size() != 1) throw bad();
@@ -375,6 +403,12 @@ final class AuthorizedSearch {
           return exists;
         }
         if (text.length() > 512) throw bad();
+        boolean explicitFields = colon >= 0 || value.has("fields") || value.has("default_field");
+        for (String token : text.split("(?U)\\s+")) {
+          if (Set.of("AND", "OR", "NOT").contains(token)
+              || (token.startsWith("-") && !(explicitFields && text.matches("-[0-9].*"))))
+            throw bad();
+        }
         for (int i = 0; i < text.length(); i++) {
           char c = text.charAt(i);
           if (!Character.isLetterOrDigit(c) && !Character.isWhitespace(c) && "._-@".indexOf(c) < 0)
@@ -384,14 +418,24 @@ final class AuthorizedSearch {
         if (budget.expandedClauses < 0) throw bad();
         ArrayNode alternatives = GatewayAuthorization.JSON.createArrayNode();
         for (String name : fields) {
-          JsonNode types = dataset.capabilities().path("fields").path(name);
-          if (types.has("text") || types.has("keyword")) {
+          String type = dataset.schema().get(name);
+          if (type.equals("text") || type.equals("keyword")) {
+            if (text.startsWith("-")) throw bad();
             ObjectNode match = GatewayAuthorization.JSON.createObjectNode();
             match.putObject("match").put(name, text);
             alternatives.add(match);
+          } else {
+            try {
+              JsonNode literal = scalarLiteral(type, text);
+              ObjectNode term = GatewayAuthorization.JSON.createObjectNode();
+              term.putObject("term").set(name, literal);
+              alternatives.add(term);
+            } catch (GatewayAuthorization.Rejected rejection) {
+              if (explicitFields) throw rejection;
+            }
           }
         }
-        if (alternatives.isEmpty()) return object("{\"match_none\":{}}");
+        if (alternatives.isEmpty()) throw bad();
         ObjectNode rewritten = GatewayAuthorization.JSON.createObjectNode();
         ObjectNode bool = rewritten.putObject("bool");
         bool.set("should", alternatives);

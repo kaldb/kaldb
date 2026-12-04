@@ -3,6 +3,7 @@ package com.slack.astra.contrib.dashboardsgateway;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.linecorp.armeria.client.WebClient;
 import com.linecorp.armeria.common.AggregatedHttpRequest;
@@ -25,6 +26,8 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class DashboardsGatewayServiceTest {
   @TempDir Path temporaryDirectory;
@@ -65,6 +68,90 @@ class DashboardsGatewayServiceTest {
           .put("type", "text");
     }
     return new GatewayAuthorization.Dataset(names, mapping, caps);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "long,500",
+    "integer,-500",
+    "double,1.25",
+    "float,-1.25",
+    "boolean,true",
+    "boolean,false"
+  })
+  void rewritesScalarQueryStrings(String type, String literal) throws Exception {
+    var mapping =
+        AuthorizedSearch.object(
+            "{\"mappings\":{\"properties\":{\"status\":{\"type\":\"" + type + "\"}}}}");
+    var caps =
+        AuthorizedSearch.object(
+            "{\"fields\":{\"status\":{\"" + type + "\":{\"type\":\"" + type + "\"}}}}");
+    var dataset = new GatewayAuthorization.Dataset(Set.of("status"), mapping, caps);
+    for (String kind : new String[] {"query_string", "simple_query_string"}) {
+      var input =
+          AuthorizedSearch.object(
+              "{\"query\":{\"" + kind + "\":{\"query\":\"status:" + literal + "\"}}}");
+      var rewritten = AuthorizedSearch.search(input, dataset);
+      assertEquals(
+          GatewayAuthorization.JSON.readTree(literal).toString(),
+          rewritten
+              .path("query")
+              .path("bool")
+              .path("should")
+              .get(0)
+              .path("term")
+              .path("status")
+              .toString());
+    }
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "date,2026-12-04",
+    "long,invalid",
+    "long,9223372036854775808",
+    "integer,2147483648",
+    "double,1e999",
+    "float,1e99",
+    "boolean,yes"
+  })
+  void rejectsUnsupportedScalarQueryStrings(String type, String literal) {
+    var mapping =
+        AuthorizedSearch.object(
+            "{\"mappings\":{\"properties\":{\"status\":{\"type\":\"" + type + "\"}}}}");
+    var caps =
+        AuthorizedSearch.object(
+            "{\"fields\":{\"status\":{\"" + type + "\":{\"type\":\"" + type + "\"}}}}");
+    var dataset = new GatewayAuthorization.Dataset(Set.of("status"), mapping, caps);
+    var input =
+        AuthorizedSearch.object(
+            "{\"query\":{\"query_string\":{\"query\":\"status:" + literal + "\"}}}");
+    assertEquals(
+        HttpStatus.BAD_REQUEST,
+        assertThrows(
+                GatewayAuthorization.Rejected.class, () -> AuthorizedSearch.search(input, dataset))
+            .status);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "error -timeout",
+    "-error",
+    "error AND timeout",
+    "error OR timeout",
+    "error NOT timeout"
+  })
+  void rejectsQueryStringOperatorsInsteadOfChangingTheirMeaning(String text) {
+    for (String kind : new String[] {"query_string", "simple_query_string"}) {
+      var input =
+          AuthorizedSearch.object("{\"query\":{\"" + kind + "\":{\"query\":\"" + text + "\"}}}");
+      assertEquals(
+          HttpStatus.BAD_REQUEST,
+          assertThrows(
+                  GatewayAuthorization.Rejected.class,
+                  () -> AuthorizedSearch.search(input, largeDataset()))
+              .status);
+    }
   }
 
   @Test
