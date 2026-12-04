@@ -1,7 +1,6 @@
 package com.slack.astra.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThatExceptionOfType;
 
@@ -10,7 +9,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import com.google.protobuf.InvalidProtocolBufferException;
-import com.slack.astra.logstore.search.SearchQuery;
 import com.slack.astra.proto.config.AstraConfigs;
 import java.io.File;
 import java.io.IOException;
@@ -24,6 +22,8 @@ import java.util.Objects;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public class AstraConfigTest {
   @BeforeEach
@@ -351,24 +351,43 @@ public class AstraConfigTest {
     assertThat(kafkaCfg.getAdditionalPropsMap().get("linger.ms")).isEqualTo("123");
   }
 
-  @Test
-  void defaultZipkinSpanLimitFitsSearchResultWindow() throws IOException {
+  @ParameterizedTest
+  @ValueSource(ints = {1000, 9999, 10000})
+  void acceptsZipkinSpanLimitsWithinSearchResultWindow(int maxSpans) throws IOException {
     AstraConfigs.AstraConfig config =
-        AstraConfig.fromYamlConfig(readProjectFile("config/config.yaml"), key -> null);
+        AstraConfig.fromYamlConfig(
+            readProjectFile("config/config.yaml"),
+            Map.of("ASTRA_QUERY_ZIPKIN_DEFAULT_MAX_SPANS", String.valueOf(maxSpans))::get);
 
-    assertThatCode(
+    assertThat(config.getQueryConfig().getZipkinDefaultMaxSpans()).isEqualTo(maxSpans);
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {10001, 20000, Integer.MAX_VALUE})
+  void rejectsZipkinSpanLimitsAboveSearchResultWindow(int maxSpans) throws IOException {
+    String yaml = readProjectFile("config/config.yaml");
+
+    assertThatIllegalArgumentException()
+        .isThrownBy(
             () ->
-                new SearchQuery(
-                    "_all",
-                    0,
-                    1000,
-                    config.getQueryConfig().getZipkinDefaultMaxSpans(),
-                    0,
-                    List.of(),
-                    null,
-                    null,
-                    null))
-        .doesNotThrowAnyException();
+                AstraConfig.fromYamlConfig(
+                    yaml,
+                    Map.of("ASTRA_QUERY_ZIPKIN_DEFAULT_MAX_SPANS", String.valueOf(maxSpans))::get))
+        .withMessage(
+            "QueryConfig zipkinDefaultMaxSpans (%s) must not exceed the search result window (10000)",
+            maxSpans);
+  }
+
+  @Test
+  void ignoresZipkinSpanLimitWithoutQueryRole() throws IOException {
+    AstraConfigs.AstraConfig config =
+        AstraConfig.fromYamlConfig(
+            readProjectFile("config/config.yaml"),
+            Map.of("NODE_ROLES", "PREPROCESSOR", "ASTRA_QUERY_ZIPKIN_DEFAULT_MAX_SPANS", "20000")
+                ::get);
+
+    assertThat(config.getNodeRolesList()).containsExactly(AstraConfigs.NodeRole.PREPROCESSOR);
+    assertThat(config.getQueryConfig().getZipkinDefaultMaxSpans()).isEqualTo(20000);
   }
 
   @Test

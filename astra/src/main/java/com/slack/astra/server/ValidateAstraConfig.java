@@ -1,6 +1,7 @@
 package com.slack.astra.server;
 
 import static com.google.common.base.Preconditions.checkArgument;
+import static com.slack.astra.logstore.search.SearchQuery.MAX_RESULT_WINDOW;
 
 import com.slack.astra.proto.config.AstraConfigs;
 import java.util.Arrays;
@@ -56,6 +57,11 @@ public class ValidateAstraConfig {
     checkArgument(
         queryConfig.getZipkinDefaultMaxSpans() >= 1000,
         "QueryConfig zipkinDefaultMaxSpans cannot less than 1000");
+    checkArgument(
+        queryConfig.getZipkinDefaultMaxSpans() <= MAX_RESULT_WINDOW,
+        "QueryConfig zipkinDefaultMaxSpans (%s) must not exceed the search result window (%s)",
+        queryConfig.getZipkinDefaultMaxSpans(),
+        MAX_RESULT_WINDOW);
 
     checkArgument(
         queryConfig.getZipkinDefaultLookbackMins() >= 1440,

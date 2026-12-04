@@ -34,7 +34,9 @@ public class SearchQuery {
       List.of(
           new SortFieldSpec(LogMessage.SystemField.TIME_SINCE_EPOCH.fieldName, SortDirection.DESC),
           new SortFieldSpec(LogMessage.SystemField.ID.fieldName, SortDirection.ASC));
-  static final int MAX_RESULT_WINDOW = 10_000;
+
+  /** Maximum number of search hits in a result window, including the requested offset. */
+  public static final int MAX_RESULT_WINDOW = 10_000;
 
   /**
    * Separates the requested hit sort fields from the effective sort fields used internally for hit
