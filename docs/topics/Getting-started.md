@@ -26,12 +26,16 @@ docker compose exec -T kafka kafka-topics.sh --create --topic test-topic --if-no
 Manager catalog, create the dataset, and assign its throughput. The Kafka topic
 and Manager partition catalog are configured separately. Compose sets the Manager's
 minimum partition count to one for this single-indexer setup. If you ran
-`./quick_start.sh`, these setup steps are already applied.
+`./quick_start.sh`, these setup steps are already applied. The script defaults to
+a partition capacity of `1000000000`, leaving room for additional datasets such as
+traces; override the initial capacity with `ASTRA_QUICK_START_PARTITION_MAX_CAPACITY`.
+This setting applies only when the script creates partition `0`; rerunning the script
+preserves the capacity of an existing partition.
 
 ```bash
 curl --fail-with-body -XPOST -H 'content-type: application/json; charset=utf-8; protocol=gRPC' http://localhost:8083'/slack.proto.astra.ManagerApiService/CreatePartition' -d '{
   "partitionId": "0",
-  "maxCapacity": "4000000"
+  "maxCapacity": "1000000000"
 }'
 
 curl --fail-with-body -XPOST -H 'content-type: application/json; charset=utf-8; protocol=gRPC' http://localhost:8083'/slack.proto.astra.ManagerApiService/CreateDatasetMetadata' -d '{

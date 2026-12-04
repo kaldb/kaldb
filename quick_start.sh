@@ -10,6 +10,12 @@ set -euo pipefail
 #   --clean     Remove old KalDB containers, volumes, and images, then rebuild fresh
 #   --help      Show this help message
 #
+# Environment:
+#   S3_MOCK_PORT  Host port for S3Mock. Defaults to 19090; container port remains 9090.
+#   ASTRA_QUICK_START_PARTITION_MAX_CAPACITY
+#                 Initial capacity when creating partition 0. Defaults to 1000000000.
+#                 Existing partition capacity is unchanged on reruns.
+#
 # Examples:
 #   ./quick_start.sh           # Start KalDB using existing containers/images
 #   ./quick_start.sh --clean   # Full rebuild from scratch
@@ -24,6 +30,7 @@ set -euo pipefail
 CLEAN_BUILD=false
 readonly SCRIPT_IMAGE_LABEL_KEY="kaldb.quick_start.managed"
 readonly SCRIPT_IMAGE_LABEL_VALUE="true"
+readonly QUICK_START_PARTITION_MAX_CAPACITY="${ASTRA_QUICK_START_PARTITION_MAX_CAPACITY:-1000000000}"
 
 # ------------------------------------------------------------------------------
 # Helpers
@@ -70,6 +77,12 @@ for arg in "$@"; do
       echo "Options:"
       echo "  --clean     Remove old KalDB containers, volumes, and images, then rebuild fresh"
       echo "  --help      Show this help message"
+      echo ""
+      echo "Environment:"
+      echo "  S3_MOCK_PORT  Host port for S3Mock. Defaults to 19090; container port remains 9090."
+      echo "  ASTRA_QUICK_START_PARTITION_MAX_CAPACITY"
+      echo "                Initial capacity when creating partition 0. Defaults to 1000000000."
+      echo "                Existing partition capacity is unchanged on reruns."
       echo ""
       echo "Examples:"
       echo "  ./quick_start.sh           # Start KalDB using existing containers/images"
@@ -159,10 +172,14 @@ echo "📚 Registering partition 0 in the Manager catalog..."
 PARTITION_RESPONSE=$(curl -sS -w $'\n%{http_code}' -XPOST \
   -H 'content-type: application/json; charset=utf-8; protocol=gRPC' \
   'http://localhost:8083/slack.proto.astra.ManagerApiService/CreatePartition' \
-  -d '{"partitionId":"0","maxCapacity":"4000000"}')
+  -d "{\"partitionId\":\"0\",\"maxCapacity\":\"$QUICK_START_PARTITION_MAX_CAPACITY\"}")
 PARTITION_STATUS="${PARTITION_RESPONSE##*$'\n'}"
 case "$PARTITION_STATUS" in
-  200|409) ;; # An existing catalog entry can be reused.
+  200) ;;
+  409)
+    echo "Partition 0 already exists; its existing capacity is unchanged."
+    echo "ASTRA_QUICK_START_PARTITION_MAX_CAPACITY applies only when creating partition 0."
+    ;;
   *)
     echo "❌ Partition registration failed: $PARTITION_RESPONSE" >&2
     exit 1
@@ -207,6 +224,7 @@ echo "   - Query API:    http://localhost:8081"
 echo "   - Grafana:      http://localhost:3000"
 echo "   - Zipkin UI:    http://localhost:9411"
 echo "   - OpenSearch:   http://localhost:9200"
+echo "   - S3Mock:       http://localhost:${S3_MOCK_PORT:-19090}"
 echo "   - Dashboards:   http://localhost:5601"
 echo ""
 echo "For manual API examples, see docs/topics/Getting-started.md."
