@@ -151,29 +151,50 @@ docker exec dep_kafka kafka-topics.sh \
   --create \
   --topic test-topic \
   --if-not-exists \
-  --bootstrap-server localhost:9092 || true
+  --partitions 1 \
+  --replication-factor 1 \
+  --bootstrap-server localhost:9092
+
+echo "📚 Registering partition 0 in the Manager catalog..."
+PARTITION_RESPONSE=$(curl -sS -w $'\n%{http_code}' -XPOST \
+  -H 'content-type: application/json; charset=utf-8; protocol=gRPC' \
+  'http://localhost:8083/slack.proto.astra.ManagerApiService/CreatePartition' \
+  -d '{"partitionId":"0","maxCapacity":"4000000"}')
+PARTITION_STATUS="${PARTITION_RESPONSE##*$'\n'}"
+case "$PARTITION_STATUS" in
+  200|409) ;; # An existing catalog entry can be reused.
+  *)
+    echo "❌ Partition registration failed: $PARTITION_RESPONSE" >&2
+    exit 1
+    ;;
+esac
 
 # CreateDatasetMetadata
 echo "🧩 Creating exact-match dataset metadata via Manager API..."
-curl -sS -XPOST \
+if ! curl -fsS -XPOST \
   -H 'content-type: application/json; charset=utf-8; protocol=gRPC' \
-  'http://localhost:8083/slack.proto.astra.ManagerApiService/CreateDatasetMetadata' \
-  -d '{
-    "name": "test",
-    "owner": "test@email.com",
-    "serviceNamePattern": "test"
-  }' || echo "CreateDatasetMetadata may have already been applied."
+  'http://localhost:8083/slack.proto.astra.ManagerApiService/GetDatasetMetadata' \
+  -d '{"name":"test"}' >/dev/null 2>&1; then
+  curl --fail-with-body -sS -XPOST \
+    -H 'content-type: application/json; charset=utf-8; protocol=gRPC' \
+    'http://localhost:8083/slack.proto.astra.ManagerApiService/CreateDatasetMetadata' \
+    -d '{
+      "name": "test",
+      "owner": "test@email.com",
+      "serviceNamePattern": "test"
+    }'
+fi
 
 # UpdatePartitionAssignment
 echo "📦 Applying partition assignment via Manager API..."
-curl -sS -XPOST \
+curl --fail-with-body -sS -XPOST \
   -H 'content-type: application/json; charset=utf-8; protocol=gRPC' \
   'http://localhost:8083/slack.proto.astra.ManagerApiService/UpdatePartitionAssignment' \
   -d '{
     "name": "test",
     "throughputBytes": "4000000",
     "partitionIds": ["0"]
-  }' || echo "UpdatePartitionAssignment may have already been applied."
+  }'
 
 # ------------------------------------------------------------------------------
 # Step 7. Summary
