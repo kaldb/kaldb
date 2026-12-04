@@ -445,6 +445,8 @@ class OtlpTraceIngestApiTest {
   @EnabledIfSystemProperty(named = "astra.otel.profile.output", matches = ".+")
   void profilesIdleHttpIngestionWithEmbeddedKafka() throws Exception {
     Path output = Path.of(System.getProperty("astra.otel.profile.output"));
+    boolean record =
+        Boolean.parseBoolean(System.getProperty("astra.otel.profile.recording", "false"));
     byte[] request = traceRequest("frontend", "GET /api").toByteArray();
     Server server = Server.builder().http(0).annotatedService(otlpTraceIngestApi).build();
     server.start().join();
@@ -466,7 +468,9 @@ class OtlpTraceIngestApiTest {
       long[] latencyNanos = new long[100];
       recording.enable("jdk.ThreadSleep").withThreshold(Duration.ZERO);
       recording.enable("jdk.ThreadPark").withThreshold(Duration.ofMillis(1));
-      recording.start();
+      if (record) {
+        recording.start();
+      }
       for (int i = 0; i < latencyNanos.length; i++) {
         Thread.sleep(1 + random.nextInt(75));
         long start = System.nanoTime();
@@ -474,8 +478,10 @@ class OtlpTraceIngestApiTest {
         latencyNanos[i] = System.nanoTime() - start;
         assertThat(response.status()).isEqualTo(OK);
       }
-      recording.stop();
-      recording.dump(Path.of(output + ".jfr"));
+      if (record) {
+        recording.stop();
+        recording.dump(Path.of(output + ".jfr"));
+      }
       // HTTP success is submission to the nontransactional producer, not broker acknowledgment.
       // Independently verify all 110 spans eventually reached the embedded broker.
       validateOffset(consumer, 110);

@@ -72,7 +72,7 @@ def main():
     extra = args.jmh_args[1:] if args.jmh_args[:1] == ["--"] else args.jmh_args
     command = [str(java), "--enable-preview", "-Dlog4j.configurationFile=" + str(root / "benchmarks/log4j2.xml"),
                "-jar", str(jar), "OtlpIngestBenchmark",
-               "-prof", "gc", "-rf", "json", "-rff", str(output / "results.json")]
+               "-prof", "gc", "-foe", "true", "-rf", "json", "-rff", str(output / "results.json")]
     if args.profile:
         command += ["-prof", "jfr:dir=" + str(output / "profiles")]
     command += extra

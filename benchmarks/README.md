@@ -3,7 +3,7 @@ Astra benchmarks
 
 ### OTLP ingestion profiling
 
-Use JDK 25 and build just the benchmark dependency graph:
+Use JDK 25 and Python 3.11 or newer; build just the benchmark dependency graph:
 
 ```bash
 mvn -pl benchmarks -am package -DskipTests
@@ -29,10 +29,12 @@ python3 benchmarks/otel_ingest.py --summarize-jfr path/to/profile.jfr
 These synthetic single-thread measurements exclude HTTP/gzip, executor queueing, Kafka broker
 acknowledgments, and indexing. They are not service capacity or end-to-end latency measurements.
 Use the same machine, JVM, workload, and container state for before/after runs.
+See [the investigation and optimization survey](../docs/topics/OTLP-ingestion-performance.md)
+for the measured results and the remaining experiments.
 
 An opt-in integration workload exercises the real HTTP endpoint with embedded Kafka and
 ZooKeeper. It sends ten warmup requests and 100 measured one-span requests with seeded
-idle gaps, writes individual latencies plus a JFR recording, and verifies all 110 spans
+idle gaps, writes individual latencies, and verifies all 110 spans
 eventually reach Kafka. It requires local socket access and is skipped during normal tests:
 
 ```bash
@@ -40,8 +42,9 @@ mvn -pl astra '-Dtest=OtlpTraceIngestApiTest#profilesIdleHttpIngestionWithEmbedd
   -Dastra.otel.profile.output=/absolute/existing/directory/otel-http-baseline test
 ```
 
-The output prefix produces `.json` and `.jfr` files. The latency samples include JFR overhead
-and HTTP client/server work. Default nontransactional HTTP success means producer submission;
+The output prefix produces a `.json` file. Run a separate profile using a different prefix and
+`-Dastra.otel.profile.recording=true` to also create a `.jfr` file. Timing runs leave recording
+disabled; both runs include HTTP client/server work. Default nontransactional HTTP success means producer submission;
 the separate delivery assertion is eventual, not an acknowledgment latency measurement.
 
 Add JMH Dependencies
