@@ -1,6 +1,35 @@
 Astra benchmarks
 ---------------
 
+### OTLP ingestion profiling
+
+Use JDK 25 and build just the benchmark dependency graph:
+
+```bash
+mvn -pl benchmarks -am package -DskipTests
+python3 benchmarks/otel_ingest.py --label baseline -- -p batchSize=512 -p schemaKind=empty
+python3 benchmarks/otel_ingest.py --label baseline-profile --profile -- -p batchSize=512 -p schemaKind=empty -p format=protobuf -f 1
+```
+
+`OtlpIngestBenchmark` measures parsing/conversion and parsing plus rate-limit sizing and
+Kafka-value serialization. It supports 1/64/512-span batches, protobuf/hex-ID JSON, and empty or
+mapped schemas. Each score and `gc.alloc.rate.norm` is **per request**; divide by `batchSize`
+for per-span costs. Fixture generation and protobuf/JSON equivalence checks run outside timing.
+The defaults use two fresh JVM forks, three warmup iterations, five measurement iterations,
+and a fixed 512 MiB heap. Pass normal JMH options after `--` to change the workload.
+
+Outputs include raw JMH JSON, console output, revision, dirty status, JVM, platform and exact
+command under ignored `benchmarks/jmh-output/otel-ingest/<label>/`. Use unique labels. Run
+JFR separately from timing comparisons; summarize a recording with:
+
+```bash
+python3 benchmarks/otel_ingest.py --summarize-jfr path/to/profile.jfr
+```
+
+These synthetic single-thread measurements exclude HTTP/gzip, executor queueing, Kafka broker
+acknowledgments, and indexing. They are not service capacity or end-to-end latency measurements.
+Use the same machine, JVM, workload, and container state for before/after runs.
+
 Add JMH Dependencies
 
 To run it we can use:
