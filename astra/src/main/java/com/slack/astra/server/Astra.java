@@ -45,6 +45,7 @@ import com.slack.astra.metadata.replica.ReplicaMetadataStore;
 import com.slack.astra.metadata.schema.SchemaUtil;
 import com.slack.astra.metadata.search.SearchMetadataStore;
 import com.slack.astra.metadata.snapshot.SnapshotMetadataStore;
+import com.slack.astra.otlp.OtlpTraceIngestApi;
 import com.slack.astra.proto.config.AstraConfigs;
 import com.slack.astra.proto.metadata.Metadata;
 import com.slack.astra.proto.schema.Schema;
@@ -244,8 +245,8 @@ public class Astra {
               meterRegistry,
               requestTimeout,
               Duration.ofMillis(astraConfig.getQueryConfig().getDefaultQueryTimeoutMs()));
-      // todo - close the astraDistributedQueryService once done (depends on
-      // https://github.com/slackhq/astra/pull/564)
+      // TODO: register astraDistributedQueryService with CloseableLifecycleManager so shutdown
+      // removes its search metadata listener. Generic Closeable support is already available.
       final int serverPort = astraConfig.getQueryConfig().getServerConfig().getServerPort();
 
       GraphConfig graphConfig = GraphConfig.DEFAULT;
@@ -565,6 +566,15 @@ public class Astra {
               preprocessorConfig.getRateLimitExceededErrorCode(),
               schema);
       armeriaServiceBuilder.withAnnotatedService(openSearchBulkApiService);
+      OtlpTraceIngestApi otlpTraceIngestApi =
+          new OtlpTraceIngestApi(
+              bulkIngestKafkaProducer,
+              datasetRateLimitingService,
+              meterRegistry,
+              preprocessorConfig.getRateLimitExceededErrorCode(),
+              preprocessorConfig.getOtlpTraceDatasetName(),
+              schema);
+      armeriaServiceBuilder.withAnnotatedService(otlpTraceIngestApi);
       services.add(armeriaServiceBuilder.build());
     }
 

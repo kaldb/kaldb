@@ -33,13 +33,14 @@ services:
       - zookeeper
 
   grafana:
-    image: 'grafana/grafana:8.0.3'
+    image: 'grafana/grafana:13.0.1'
     container_name: dep_grafana
     ports:
       - '3000:3000'
     volumes:
       - ./config/grafana/provisioning:/etc/grafana/provisioning
-      - ../slack-astra-app:/var/lib/grafana/plugins
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       GF_LOG_MODE: "console file"
       GF_LOG_LEVEL: "info"
@@ -47,7 +48,8 @@ services:
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: "Admin"
       GF_PATHS_PLUGINS: "/var/lib/grafana/plugins"
-      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: "slack-astra-app,slack-astra-app-backend-datasource"
+      GF_PLUGINS_PREINSTALL_SYNC: "grafana-opensearch-datasource"
+      GF_PLUGINS_PREINSTALL_AUTO_UPDATE: "false"
 
   opensearch:
     image: 'opensearchproject/opensearch:2.11.1'
@@ -105,7 +107,7 @@ services:
     image: 'adobe/s3mock:2.1.29'
     container_name: dep_s3
     ports:
-      - 9090:9090
+      - "${S3_MOCK_PORT:-19090}:9090"
     environment:
       - initialBuckets=test-s3-bucket
 
@@ -115,9 +117,9 @@ services:
     ports:
       - 9411:9411
 
-  #to build this image run 'docker build -t slackhq/astra .'
+  #to build this image run 'docker build -t kaldb/kaldb:local .'
   astra_preprocessor:
-    image: 'slackhq/astra'
+    image: 'kaldb/kaldb:local'
     container_name: astra_preprocessor
     ports:
       - 8086:8086
@@ -126,6 +128,7 @@ services:
       - NODE_ROLES=PREPROCESSOR
       - ASTRA_PREPROCESSOR_USE_BULK_API=true
       - ASTRA_PREPROCESSOR_SERVER_ADDRESS=astra_preprocessor
+      - ASTRA_PREPROCESSOR_OTLP_TRACE_DATASET_NAME=${ASTRA_PREPROCESSOR_OTLP_TRACE_DATASET_NAME:-otel-demo-traces}
       # Shared settings
       - ASTRA_ZK_CONNECTION_STRING=zookeeper:2181
       - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
@@ -139,7 +142,7 @@ services:
       - openzipkin
 
   astra_index:
-    image: 'slackhq/astra'
+    image: 'kaldb/kaldb:local'
     container_name: astra_index
     ports:
       - 8080:8080
@@ -161,7 +164,7 @@ services:
           - astra-index
 
   astra_manager:
-    image: 'slackhq/astra'
+    image: 'kaldb/kaldb:local'
     container_name: astra_manager
     ports:
       - 8083:8083
@@ -169,6 +172,8 @@ services:
       # Node specific settings
       - NODE_ROLES=MANAGER
       - ASTRA_MANAGER_SERVER_ADDRESS=astra_manager
+      # The local stack has one Kafka partition and one indexer.
+      - ASTRA_MANAGER_API_MIN_NUMBER_OF_PARTITIONS=1
       # Shared settings
       - ASTRA_ZK_CONNECTION_STRING=zookeeper:2181
       - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
@@ -179,7 +184,7 @@ services:
       - astra_preprocessor
 
   astra_query:
-    image: 'slackhq/astra'
+    image: 'kaldb/kaldb:local'
     container_name: astra_query
     ports:
       - 8081:8081
@@ -202,7 +207,7 @@ services:
           - astra-query
 
   astra_cache:
-    image: 'slackhq/astra'
+    image: 'kaldb/kaldb:local'
     container_name: astra_cache
     ports:
       - 8082:8082
@@ -220,7 +225,7 @@ services:
       - astra_preprocessor
 
   astra_recovery:
-    image: 'slackhq/astra'
+    image: 'kaldb/kaldb:local'
     container_name: astra_recovery
     ports:
       - 8085:8085

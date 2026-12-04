@@ -10,6 +10,12 @@ set -euo pipefail
 #   --clean     Remove old KalDB containers, volumes, and images, then rebuild fresh
 #   --help      Show this help message
 #
+# Environment:
+#   S3_MOCK_PORT  Host port for S3Mock. Defaults to 19090; container port remains 9090.
+#   ASTRA_QUICK_START_PARTITION_MAX_CAPACITY
+#                 Initial capacity when creating partition 0. Defaults to 1000000000.
+#                 Existing partition capacity is unchanged on reruns.
+#
 # Examples:
 #   ./quick_start.sh           # Start KalDB using existing containers/images
 #   ./quick_start.sh --clean   # Full rebuild from scratch
@@ -24,6 +30,7 @@ set -euo pipefail
 CLEAN_BUILD=false
 readonly SCRIPT_IMAGE_LABEL_KEY="kaldb.quick_start.managed"
 readonly SCRIPT_IMAGE_LABEL_VALUE="true"
+readonly QUICK_START_PARTITION_MAX_CAPACITY="${ASTRA_QUICK_START_PARTITION_MAX_CAPACITY:-1000000000}"
 
 # ------------------------------------------------------------------------------
 # Helpers
@@ -71,6 +78,12 @@ for arg in "$@"; do
       echo "  --clean     Remove old KalDB containers, volumes, and images, then rebuild fresh"
       echo "  --help      Show this help message"
       echo ""
+      echo "Environment:"
+      echo "  S3_MOCK_PORT  Host port for S3Mock. Defaults to 19090; container port remains 9090."
+      echo "  ASTRA_QUICK_START_PARTITION_MAX_CAPACITY"
+      echo "                Initial capacity when creating partition 0. Defaults to 1000000000."
+      echo "                Existing partition capacity is unchanged on reruns."
+      echo ""
       echo "Examples:"
       echo "  ./quick_start.sh           # Start KalDB using existing containers/images"
       echo "  ./quick_start.sh --clean   # Full rebuild from scratch"
@@ -114,12 +127,12 @@ fi
 # ------------------------------------------------------------------------------
 # Step 3. Build local images if necessary
 # ------------------------------------------------------------------------------
-IMAGE_LABEL_VALUE=$(docker image inspect --format "{{ index .Config.Labels \"$SCRIPT_IMAGE_LABEL_KEY\" }}" slackhq/astra 2>/dev/null || true)
+IMAGE_LABEL_VALUE=$(docker image inspect --format "{{ index .Config.Labels \"$SCRIPT_IMAGE_LABEL_KEY\" }}" kaldb/kaldb:local 2>/dev/null || true)
 
 if [ "$CLEAN_BUILD" = true ] || [ "$IMAGE_LABEL_VALUE" != "$SCRIPT_IMAGE_LABEL_VALUE" ]; then
   echo "🔨 Building KalDB Docker image..."
   docker build \
-    -t slackhq/astra \
+    -t kaldb/kaldb:local \
     -t astra:latest \
     --label "$SCRIPT_IMAGE_LABEL_KEY=$SCRIPT_IMAGE_LABEL_VALUE" \
     .
@@ -151,29 +164,54 @@ docker exec dep_kafka kafka-topics.sh \
   --create \
   --topic test-topic \
   --if-not-exists \
-  --bootstrap-server localhost:9092 || true
+  --partitions 1 \
+  --replication-factor 1 \
+  --bootstrap-server localhost:9092
+
+echo "📚 Registering partition 0 in the Manager catalog..."
+PARTITION_RESPONSE=$(curl -sS -w $'\n%{http_code}' -XPOST \
+  -H 'content-type: application/json; charset=utf-8; protocol=gRPC' \
+  'http://localhost:8083/slack.proto.astra.ManagerApiService/CreatePartition' \
+  -d "{\"partitionId\":\"0\",\"maxCapacity\":\"$QUICK_START_PARTITION_MAX_CAPACITY\"}")
+PARTITION_STATUS="${PARTITION_RESPONSE##*$'\n'}"
+case "$PARTITION_STATUS" in
+  200) ;;
+  409)
+    echo "Partition 0 already exists; its existing capacity is unchanged."
+    echo "ASTRA_QUICK_START_PARTITION_MAX_CAPACITY applies only when creating partition 0."
+    ;;
+  *)
+    echo "❌ Partition registration failed: $PARTITION_RESPONSE" >&2
+    exit 1
+    ;;
+esac
 
 # CreateDatasetMetadata
 echo "🧩 Creating exact-match dataset metadata via Manager API..."
-curl -sS -XPOST \
+if ! curl -fsS -XPOST \
   -H 'content-type: application/json; charset=utf-8; protocol=gRPC' \
-  'http://localhost:8083/slack.proto.astra.ManagerApiService/CreateDatasetMetadata' \
-  -d '{
-    "name": "test",
-    "owner": "test@email.com",
-    "serviceNamePattern": "test"
-  }' || echo "CreateDatasetMetadata may have already been applied."
+  'http://localhost:8083/slack.proto.astra.ManagerApiService/GetDatasetMetadata' \
+  -d '{"name":"test"}' >/dev/null 2>&1; then
+  curl --fail-with-body -sS -XPOST \
+    -H 'content-type: application/json; charset=utf-8; protocol=gRPC' \
+    'http://localhost:8083/slack.proto.astra.ManagerApiService/CreateDatasetMetadata' \
+    -d '{
+      "name": "test",
+      "owner": "test@email.com",
+      "serviceNamePattern": "test"
+    }'
+fi
 
 # UpdatePartitionAssignment
 echo "📦 Applying partition assignment via Manager API..."
-curl -sS -XPOST \
+curl --fail-with-body -sS -XPOST \
   -H 'content-type: application/json; charset=utf-8; protocol=gRPC' \
   'http://localhost:8083/slack.proto.astra.ManagerApiService/UpdatePartitionAssignment' \
   -d '{
     "name": "test",
     "throughputBytes": "4000000",
     "partitionIds": ["0"]
-  }' || echo "UpdatePartitionAssignment may have already been applied."
+  }'
 
 # ------------------------------------------------------------------------------
 # Step 7. Summary
@@ -186,6 +224,7 @@ echo "   - Query API:    http://localhost:8081"
 echo "   - Grafana:      http://localhost:3000"
 echo "   - Zipkin UI:    http://localhost:9411"
 echo "   - OpenSearch:   http://localhost:9200"
+echo "   - S3Mock:       http://localhost:${S3_MOCK_PORT:-19090}"
 echo "   - Dashboards:   http://localhost:5601"
 echo ""
 echo "For manual API examples, see docs/topics/Getting-started.md."

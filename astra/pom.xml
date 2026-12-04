@@ -14,10 +14,11 @@
             aligned with the Armeria included versions.
         -->
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <javac.target>21</javac.target>
+        <javac.target>25</javac.target>
         <uberjar.name>astra</uberjar.name>
         <http.core.version>4.4.16</http.core.version>
         <protobuf.version>3.25.8</protobuf.version>
+        <opentelemetry.proto.version>1.3.2-alpha</opentelemetry.proto.version>
         <grpc.version>1.73.0</grpc.version>
         <micrometer.version>1.15.1</micrometer.version>
         <armeria.version>1.32.5</armeria.version>
@@ -39,10 +40,9 @@
 
     <licenses>
         <license>
-            <name>MIT</name>
-            <url>https://opensource.org/licenses/MIT</url>
+            <name>Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
             <distribution>repo</distribution>
-            <comments>A business-friendly OSS license</comments>
         </license>
     </licenses>
 
@@ -402,6 +402,11 @@
             <artifactId>protobuf-java-util</artifactId>
             <version>${protobuf.version}</version>
         </dependency>
+        <dependency>
+            <groupId>io.opentelemetry.proto</groupId>
+            <artifactId>opentelemetry-proto</artifactId>
+            <version>${opentelemetry.proto.version}</version>
+        </dependency>
 
         <!-- Test dependencies -->
         <dependency>
@@ -445,9 +450,7 @@
             <version>3.27.3</version>
             <scope>test</scope>
         </dependency>
-        <!-- Note: next time we upgrade this, check if mockito-core depends on 1.14.8+ version of bytebuddy -->
-        <!-- if it does then we don't need to define bytebuddy explicitly anymore -->
-        <!-- Run mvn dependency:tree to verify. armeria also has a runtime dependency on bytebuddy so we need to check that as well -->
+        <!-- Keep Byte Buddy compatible with Mockito, Armeria, and the target JDK; verify with mvn dependency:tree. -->
         <dependency>
             <groupId>org.mockito</groupId>
             <artifactId>mockito-core</artifactId>
@@ -460,7 +463,7 @@
             <version>5.2.0</version>
             <scope>test</scope>
         </dependency>
-        <!-- Define bytebuddy 1.14.8 explicitly which support Java 21 -->
+        <!-- Byte Buddy 1.17.5 supports Java 25 class files. -->
         <dependency>
             <groupId>net.bytebuddy</groupId>
             <artifactId>byte-buddy</artifactId>
@@ -560,6 +563,20 @@
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <resource>
+                <directory>${project.basedir}/..</directory>
+                <targetPath>META-INF/kaldb</targetPath>
+                <filtering>false</filtering>
+                <includes>
+                    <include>LICENSE</include>
+                    <include>NOTICE</include>
+                </includes>
+            </resource>
+        </resources>
         <defaultGoal>clean install</defaultGoal>
         <extensions>
             <extension>
