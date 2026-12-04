@@ -66,9 +66,17 @@ signals, gRPC, and per-span dataset selection are outside this change.
 
 ## Compatibility, Deprecation, and Migration Plan
 
-Existing bulk ingestion and stored trace formats are unchanged. Provision the configured trace
-dataset and its Kafka assignments before exporting spans. The astronomy demo uses
-`otel-demo-traces`; operators can choose a different name through config or an exporter header.
+Existing bulk ingestion APIs and stored trace formats are unchanged. The shared rate limiter now
+charges at least one byte per span, including zero-size protobuf spans on the existing bulk path.
+These empty spans consume rate-limit permits, and dropped-byte metrics count one byte per empty
+span instead of zero. Nonempty spans retain their serialized-byte cost. Operators may therefore
+see different admission and dropped-byte accounting for empty-span batches after upgrading a
+preprocessor. Stored metadata and trace data require no migration; existing clients and running
+clusters require no configuration changes for this accounting adjustment.
+
+Provision the configured trace dataset and its Kafka assignments before exporting spans. The
+astronomy demo uses `otel-demo-traces`; operators can choose a different name through config or an
+exporter header.
 Existing clients without a header retain their configured routing. The header selects an existing
 route; it does not create datasets or provide tenant authorization.
 

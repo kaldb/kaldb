@@ -13,7 +13,8 @@ set -euo pipefail
 # Environment:
 #   S3_MOCK_PORT  Host port for S3Mock. Defaults to 19090; container port remains 9090.
 #   ASTRA_QUICK_START_PARTITION_MAX_CAPACITY
-#                 Max capacity for the local partition. Defaults to 1000000000.
+#                 Initial capacity when creating partition 0. Defaults to 1000000000.
+#                 Existing partition capacity is unchanged on reruns.
 #
 # Examples:
 #   ./quick_start.sh           # Start KalDB using existing containers/images
@@ -80,7 +81,8 @@ for arg in "$@"; do
       echo "Environment:"
       echo "  S3_MOCK_PORT  Host port for S3Mock. Defaults to 19090; container port remains 9090."
       echo "  ASTRA_QUICK_START_PARTITION_MAX_CAPACITY"
-      echo "                Max capacity for the local partition. Defaults to 1000000000."
+      echo "                Initial capacity when creating partition 0. Defaults to 1000000000."
+      echo "                Existing partition capacity is unchanged on reruns."
       echo ""
       echo "Examples:"
       echo "  ./quick_start.sh           # Start KalDB using existing containers/images"
@@ -173,7 +175,11 @@ PARTITION_RESPONSE=$(curl -sS -w $'\n%{http_code}' -XPOST \
   -d "{\"partitionId\":\"0\",\"maxCapacity\":\"$QUICK_START_PARTITION_MAX_CAPACITY\"}")
 PARTITION_STATUS="${PARTITION_RESPONSE##*$'\n'}"
 case "$PARTITION_STATUS" in
-  200|409) ;; # An existing catalog entry can be reused.
+  200) ;;
+  409)
+    echo "Partition 0 already exists; its existing capacity is unchanged."
+    echo "ASTRA_QUICK_START_PARTITION_MAX_CAPACITY applies only when creating partition 0."
+    ;;
   *)
     echo "❌ Partition registration failed: $PARTITION_RESPONSE" >&2
     exit 1
