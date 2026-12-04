@@ -1,7 +1,7 @@
 # KalDB
 
 [![CI](https://img.shields.io/github/actions/workflow/status/kaldb/kaldb/maven.yml?branch=kaldb-main&label=ci)](https://github.com/kaldb/kaldb/actions/workflows/maven.yml)
-[![License](https://img.shields.io/github/license/kaldb/kaldb)](LICENSE)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Documentation](https://img.shields.io/badge/docs-kaldb.com-blue)](https://kaldb.com/docs/)
 
 KalDB is a cloud-native log search and analytics engine built for high-volume observability workloads. It combines OpenSearch-compatible APIs with a disaggregated storage architecture: Kafka for durable ingest, Lucene for indexing, and S3 for indexed storage.
@@ -9,8 +9,6 @@ KalDB is a cloud-native log search and analytics engine built for high-volume ob
 [Quick Start](#quick-start) • [Architecture](#architecture-overview) • [Docs](https://kaldb.com/docs/) • [Talks](#talks-and-architecture-deep-dives) • [Contributing](.github/CONTRIBUTING.md)
 
 [Star it!](https://github.com/kaldb/kaldb)
-
-> KalDB builds on the Astra codebase originally open-sourced by Slack and reflects production learnings from large-scale deployments at Slack and Airbnb. The project is in transition, and parts of the codebase, APIs, and docs still use the original `Astra` name.
 
 ## Why KalDB
 
@@ -122,7 +120,6 @@ mvn package
 - [Getting-started.md](docs/topics/Getting-started.md)
 - [Architecture.md](docs/topics/Architecture.md)
 - [Recommendations.md](docs/topics/Recommendations.md)
-- [Roadmap.md](docs/topics/Roadmap.md)
 
 ## Talks And Architecture Deep Dives
 
@@ -136,3 +133,11 @@ The public talks complement the architecture docs well: the docs explain the com
 ## Contributing
 
 See [CONTRIBUTING.md](.github/CONTRIBUTING.md) and open issues.
+
+## Licensing
+
+Licensed under the [Apache License, Version 2.0](LICENSE).
+See [NOTICE](NOTICE) for attribution and the original MIT license notice for inherited code.
+
+Distributable JARs include the project license and notice in `META-INF/kaldb/`.
+Docker images include both files in `/usr/share/licenses/kaldb/`.

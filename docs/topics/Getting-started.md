@@ -10,7 +10,7 @@ project.
 
 1. Build and run docker compose to bring up dependencies and Astra nodes
 ```bash
-docker build -t slackhq/astra .
+docker build -t kaldb/kaldb:local .
 
 docker compose up -d
 ```

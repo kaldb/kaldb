@@ -114,12 +114,12 @@ fi
 # ------------------------------------------------------------------------------
 # Step 3. Build local images if necessary
 # ------------------------------------------------------------------------------
-IMAGE_LABEL_VALUE=$(docker image inspect --format "{{ index .Config.Labels \"$SCRIPT_IMAGE_LABEL_KEY\" }}" slackhq/astra 2>/dev/null || true)
+IMAGE_LABEL_VALUE=$(docker image inspect --format "{{ index .Config.Labels \"$SCRIPT_IMAGE_LABEL_KEY\" }}" kaldb/kaldb:local 2>/dev/null || true)
 
 if [ "$CLEAN_BUILD" = true ] || [ "$IMAGE_LABEL_VALUE" != "$SCRIPT_IMAGE_LABEL_VALUE" ]; then
   echo "🔨 Building KalDB Docker image..."
   docker build \
-    -t slackhq/astra \
+    -t kaldb/kaldb:local \
     -t astra:latest \
     --label "$SCRIPT_IMAGE_LABEL_KEY=$SCRIPT_IMAGE_LABEL_VALUE" \
     .

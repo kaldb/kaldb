@@ -1635,7 +1635,7 @@ public class ElasticsearchApiServiceTest {
     addMessagesToChunkManager(
         List.of(
             makeCustomSortHitSpan(1, start.plusSeconds(3), "https://mail.google.example", "zulu"),
-            makeCustomSortHitSpan(2, start.plusSeconds(1), "https://slack.example", ""),
+            makeCustomSortHitSpan(2, start.plusSeconds(1), "https://kaldb.example", ""),
             makeCustomSortHitSpan(
                 3, start.plusSeconds(2), "https://google.example/search", "delta"),
             makeCustomSortHitSpan(4, start.plusSeconds(4), "https://astra.example", "bravo"),

@@ -26,7 +26,7 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
  * basic than a span, we will convert all the spans into LogMessage. So, the current pipeline would
  * look as follows: ConsumerRecord -> f(ConsumerRecord -> List<LogMessage>) -> LogMessage
  *
- * <p>At Slack, we also wrap our json blobs and spans in an additional MurronMessage wrapper. So,
+ * <p>Some ingestion pipelines wrap JSON blobs and spans in an additional MurronMessage wrapper. So,
  * the transformation function for api_log whose log messages are json blobs: ConsumerRecord ->
  * MurronMessage -> Span -> List<Span> -> LogMessage. For traces topic which contains a list of
  * spans, the transformation function would look as follows: ConsumerRecord -> MurronMessage ->

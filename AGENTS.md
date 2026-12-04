@@ -54,7 +54,7 @@ Astra is designed to be run with multiple components working together. The easie
 
 ```bash
 # Start all services defined in docker-compose.yml
-docker build -t slackhq/astra .
+docker build -t kaldb/kaldb:local .
 docker-compose up
 ```
 
