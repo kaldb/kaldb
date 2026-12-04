@@ -47,6 +47,8 @@ jobs:
             - 'benchmarks/**'
             - 'config/**'
             - 'pom.xml'
+            - 'LICENSE'
+            - 'NOTICE'
             - 'contrib/dashboards-gateway/**'
             - 'tools/loadgen/**'
             - '.github/workflows/maven.yml'
@@ -66,3 +68,12 @@ jobs:
     - name: Build with Maven
       if: steps.filter.outputs.java == 'true'
       run: mvn -B -Dstyle.color=always package --file pom.xml
+    - name: Verify packaged project license and notice
+      if: steps.filter.outputs.java == 'true'
+      run: |
+        set -euo pipefail
+        for jar in astra/target/astra.jar benchmarks/target/benchmarks.jar contrib/dashboards-gateway/target/tools-dashboards-gateway.jar tools/loadgen/target/tools-loadgen.jar; do
+          for file in LICENSE NOTICE; do
+            unzip -p "$jar" "META-INF/kaldb/$file" | cmp - "$file"
+          done
+        done

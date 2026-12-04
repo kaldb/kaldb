@@ -13,7 +13,7 @@ set -euo pipefail
 # Environment:
 #   S3_MOCK_PORT  Host port for S3Mock. Defaults to 19090; container port remains 9090.
 #   ASTRA_QUICK_START_PARTITION_MAX_CAPACITY
-#                 Max capacity for each local partition. Defaults to 1000000000.
+#                 Max capacity for the local partition. Defaults to 1000000000.
 #
 # Examples:
 #   ./quick_start.sh           # Start KalDB using existing containers/images
@@ -80,7 +80,7 @@ for arg in "$@"; do
       echo "Environment:"
       echo "  S3_MOCK_PORT  Host port for S3Mock. Defaults to 19090; container port remains 9090."
       echo "  ASTRA_QUICK_START_PARTITION_MAX_CAPACITY"
-      echo "                Max capacity for each local partition. Defaults to 1000000000."
+      echo "                Max capacity for the local partition. Defaults to 1000000000."
       echo ""
       echo "Examples:"
       echo "  ./quick_start.sh           # Start KalDB using existing containers/images"
@@ -125,12 +125,12 @@ fi
 # ------------------------------------------------------------------------------
 # Step 3. Build local images if necessary
 # ------------------------------------------------------------------------------
-IMAGE_LABEL_VALUE=$(docker image inspect --format "{{ index .Config.Labels \"$SCRIPT_IMAGE_LABEL_KEY\" }}" slackhq/astra 2>/dev/null || true)
+IMAGE_LABEL_VALUE=$(docker image inspect --format "{{ index .Config.Labels \"$SCRIPT_IMAGE_LABEL_KEY\" }}" kaldb/kaldb:local 2>/dev/null || true)
 
 if [ "$CLEAN_BUILD" = true ] || [ "$IMAGE_LABEL_VALUE" != "$SCRIPT_IMAGE_LABEL_VALUE" ]; then
   echo "🔨 Building KalDB Docker image..."
   docker build \
-    -t slackhq/astra \
+    -t kaldb/kaldb:local \
     -t astra:latest \
     --label "$SCRIPT_IMAGE_LABEL_KEY=$SCRIPT_IMAGE_LABEL_VALUE" \
     .
@@ -162,39 +162,49 @@ docker exec dep_kafka kafka-topics.sh \
   --create \
   --topic test-topic \
   --if-not-exists \
-  --bootstrap-server localhost:9092 || true
+  --partitions 1 \
+  --replication-factor 1 \
+  --bootstrap-server localhost:9092
 
-echo "🧱 Creating local partitions (if not exists)..."
-for partition_id in 0 1; do
-  curl -fsS -XPOST \
-    -H 'content-type: application/json; charset=utf-8; protocol=gRPC' \
-    'http://localhost:8083/slack.proto.astra.ManagerApiService/CreatePartition' \
-    -d "{
-      \"partitionId\": \"$partition_id\",
-      \"maxCapacity\": \"$QUICK_START_PARTITION_MAX_CAPACITY\"
-    }" >/dev/null || echo "Partition $partition_id may already exist."
-done
+echo "📚 Registering partition 0 in the Manager catalog..."
+PARTITION_RESPONSE=$(curl -sS -w $'\n%{http_code}' -XPOST \
+  -H 'content-type: application/json; charset=utf-8; protocol=gRPC' \
+  'http://localhost:8083/slack.proto.astra.ManagerApiService/CreatePartition' \
+  -d "{\"partitionId\":\"0\",\"maxCapacity\":\"$QUICK_START_PARTITION_MAX_CAPACITY\"}")
+PARTITION_STATUS="${PARTITION_RESPONSE##*$'\n'}"
+case "$PARTITION_STATUS" in
+  200|409) ;; # An existing catalog entry can be reused.
+  *)
+    echo "❌ Partition registration failed: $PARTITION_RESPONSE" >&2
+    exit 1
+    ;;
+esac
 
 # CreateDatasetMetadata
 echo "🧩 Creating exact-match dataset metadata via Manager API..."
-curl -fsS -XPOST \
+if ! curl -fsS -XPOST \
   -H 'content-type: application/json; charset=utf-8; protocol=gRPC' \
-  'http://localhost:8083/slack.proto.astra.ManagerApiService/CreateDatasetMetadata' \
-  -d '{
-    "name": "test",
-    "owner": "test@email.com",
-    "serviceNamePattern": "test"
-  }' || echo "CreateDatasetMetadata may have already been applied."
+  'http://localhost:8083/slack.proto.astra.ManagerApiService/GetDatasetMetadata' \
+  -d '{"name":"test"}' >/dev/null 2>&1; then
+  curl --fail-with-body -sS -XPOST \
+    -H 'content-type: application/json; charset=utf-8; protocol=gRPC' \
+    'http://localhost:8083/slack.proto.astra.ManagerApiService/CreateDatasetMetadata' \
+    -d '{
+      "name": "test",
+      "owner": "test@email.com",
+      "serviceNamePattern": "test"
+    }'
+fi
 
 # UpdatePartitionAssignment
 echo "📦 Applying partition assignment via Manager API..."
-curl -fsS -XPOST \
+curl --fail-with-body -sS -XPOST \
   -H 'content-type: application/json; charset=utf-8; protocol=gRPC' \
   'http://localhost:8083/slack.proto.astra.ManagerApiService/UpdatePartitionAssignment' \
   -d '{
     "name": "test",
     "throughputBytes": "4000000",
-    "partitionIds": ["0", "1"]
+    "partitionIds": ["0"]
   }'
 
 # ------------------------------------------------------------------------------

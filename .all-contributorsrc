@@ -1,6 +1,6 @@
 {
-  "projectName": "astra",
-  "projectOwner": "slackhq",
+  "projectName": "kaldb",
+  "projectOwner": "kaldb",
   "files": [
     "README.md"
   ],
@@ -114,24 +114,6 @@
       "profile": "http://www.solidspark.com",
       "contributions": [
         "business"
-      ]
-    },
-    {
-      "login": "slackhq",
-      "name": "Slack",
-      "avatar_url": "https://avatars.githubusercontent.com/u/6911160?v=4",
-      "profile": "https://slack.com/",
-      "contributions": [
-        "financial"
-      ]
-    },
-    {
-      "login": "salesforce",
-      "name": "Salesforce",
-      "avatar_url": "https://avatars.githubusercontent.com/u/453694?v=4",
-      "profile": "https://opensource.salesforce.com",
-      "contributions": [
-        "financial"
       ]
     },
     {
