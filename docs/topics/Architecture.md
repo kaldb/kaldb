@@ -17,7 +17,7 @@ cost-effective, and scale to petabytes of data.
 - Coordination free ingestion, so failure of a single node does not impact ingestion.
 - Works out of the box with sensible defaults.
 - Designed for zero data loss.
-- First-class Grafana support with [accompanying plugin](https://github.com/slackhq/slack-astra-app).
+- Grafana support through the built-in Elasticsearch and Zipkin datasources. See [Logs](Logs.md#grafana-integration).
 - Built-in multi-tenancy, supporting several small use-cases on a single cluster.
 - Supports the majority of Apache Lucene features.
 - Drop-in replacement for most OpenSearch log use cases.

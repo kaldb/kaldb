@@ -8,7 +8,7 @@
     <section-starting-page>
         <title>Discover Astra</title>
         <description>
-            Astra is a structured log search and analytics engine developed by Slack and Salesforce
+            KalDB is a cloud-native search and analytics engine for log, trace, and audit data
         </description>
 
         <spotlight>
@@ -47,10 +47,6 @@
 <!--                    <a href="" summary="With a custom card summary">Custom card title</a>-->
 <!--                </cards>-->
             <links>
-                <group>
-                    <title>Project links</title>
-                    <a href="Roadmap.md"/>
-                </group>
                 <group>
                     <title>External references</title>
                     <a href="https://opensearch.org/docs/latest/api-reference/" summary="OpenSearch REST API">OpenSearch API Reference</a>

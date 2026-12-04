@@ -10,26 +10,37 @@ project.
 
 1. Build and run docker compose to bring up dependencies and Astra nodes
 ```bash
-docker build -t slackhq/astra .
+docker build -t kaldb/kaldb:local .
 
 docker compose up -d
 ```
 
-2. In Kafka container terminal, create input topic (preprocessor crashes if it does not exist before configuring manager in next step)
+2. Create the input Kafka topic from your terminal:
 ```bash
-kafka-topics.sh --create --topic test-topic --if-not-exists --bootstrap-server localhost:9092
+docker compose exec -T kafka kafka-topics.sh --create --topic test-topic --if-not-exists \
+  --partitions 1 --replication-factor 1 --bootstrap-server localhost:9092
 ```
 
-3. Run 2 curl commands to configure 1 partition
+3. Once the Manager (`http://localhost:8083/health`) and Preprocessor
+(`http://localhost:8086/health`) report healthy, register partition `0` in the
+Manager catalog, create the dataset, and assign its throughput. The Kafka topic
+and Manager partition catalog are configured separately. Compose sets the Manager's
+minimum partition count to one for this single-indexer setup. If you ran
+`./quick_start.sh`, these setup steps are already applied.
 
 ```bash
-curl -XPOST -H 'content-type: application/json; charset=utf-8; protocol=gRPC' http://localhost:8083'/slack.proto.astra.ManagerApiService/CreateDatasetMetadata' -d '{
-  "name": "test",
-  "owner": "test@email.com",
-  "serviceNamePattern": "_all"
+curl --fail-with-body -XPOST -H 'content-type: application/json; charset=utf-8; protocol=gRPC' http://localhost:8083'/slack.proto.astra.ManagerApiService/CreatePartition' -d '{
+  "partitionId": "0",
+  "maxCapacity": "4000000"
 }'
 
-curl -XPOST -H 'content-type: application/json; charset=utf-8; protocol=gRPC' http://localhost:8083'/slack.proto.astra.ManagerApiService/UpdatePartitionAssignment' -d '{
+curl --fail-with-body -XPOST -H 'content-type: application/json; charset=utf-8; protocol=gRPC' http://localhost:8083'/slack.proto.astra.ManagerApiService/CreateDatasetMetadata' -d '{
+  "name": "test",
+  "owner": "test@email.com",
+  "serviceNamePattern": "test"
+}'
+
+curl --fail-with-body -XPOST -H 'content-type: application/json; charset=utf-8; protocol=gRPC' http://localhost:8083'/slack.proto.astra.ManagerApiService/UpdatePartitionAssignment' -d '{
   "name": "test",
   "throughputBytes": "4000000",
   "partitionIds": ["0"]
