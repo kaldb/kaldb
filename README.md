@@ -138,3 +138,6 @@ See [CONTRIBUTING.md](.github/CONTRIBUTING.md) and open issues.
 
 Licensed under the [Apache License, Version 2.0](LICENSE).
 See [NOTICE](NOTICE) for attribution and the original MIT license notice for inherited code.
+
+Distributable JARs include the project license and notice in `META-INF/kaldb/`.
+Docker images include both files in `/usr/share/licenses/kaldb/`.

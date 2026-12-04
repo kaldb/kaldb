@@ -5,6 +5,7 @@ COPY . /work/
 RUN mvn -f /work/contrib/dashboards-gateway/pom.xml -DskipTests package
 
 FROM amazoncorretto:25-al2023@sha256:d4b9047349107b5c5a3c67f89853c48a83d4c769d4196a03f675a4c365737f7b
+COPY LICENSE NOTICE /usr/share/licenses/kaldb/
 COPY --from=build /work/contrib/dashboards-gateway/target/tools-dashboards-gateway.jar /dashboards-gateway.jar
 # The pinned AL2023 image provides curl-minimal for the HTTP healthcheck.
 RUN curl --version

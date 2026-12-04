@@ -107,3 +107,11 @@ Usage of ./spangen:
   -version
     	print version and quit
 ```
+
+## Load generator Docker image
+
+Build from the repository root so the image includes the project license and notice:
+
+```bash
+docker build -f tools/loadgen/Dockerfile -t kaldb/loadgen:local .
+```
