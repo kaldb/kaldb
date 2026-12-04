@@ -764,40 +764,39 @@ final class AuthorizedSearch {
           GatewayAuthorization.JSON.valueToTree(
               decision.datasets().keySet().stream().sorted().toList()));
       ObjectNode fields = result.putObject("fields");
-      decision
-          .datasets()
-          .forEach(
-              (index, dataset) ->
-                  select(plan.fields(), dataset, budget)
-                      .forEach(
-                          name -> {
-                            ObjectNode types =
-                                fields.has(name)
-                                    ? (ObjectNode) fields.get(name)
-                                    : fields.putObject(name);
-                            dataset
-                                .capabilities()
-                                .path("fields")
-                                .path(name)
-                                .fields()
-                                .forEachRemaining(
-                                    type -> {
-                                      ObjectNode options =
-                                          types.has(type.getKey())
-                                              ? (ObjectNode) types.get(type.getKey())
-                                              : (ObjectNode) type.getValue().deepCopy();
-                                      if (!types.has(type.getKey())) {
-                                        options.remove(
-                                            List.of(
-                                                "indices",
-                                                "non_searchable_indices",
-                                                "non_aggregatable_indices"));
-                                        options.putArray("indices");
-                                        types.set(type.getKey(), options);
-                                      }
-                                      ((ArrayNode) options.get("indices")).add(index);
-                                    });
-                          }));
+      for (String index : decision.datasets().keySet().stream().sorted().toList()) {
+        var dataset = decision.datasets().get(index);
+        for (String name : select(plan.fields(), dataset, budget)) {
+          ObjectNode types =
+              fields.has(name) ? (ObjectNode) fields.get(name) : fields.putObject(name);
+          for (var type : dataset.capabilities().path("fields").path(name).properties()) {
+            ObjectNode options;
+            if (types.has(type.getKey())) options = (ObjectNode) types.get(type.getKey());
+            else {
+              options = (ObjectNode) type.getValue().deepCopy();
+              options.remove(
+                  List.of("indices", "non_searchable_indices", "non_aggregatable_indices"));
+              options.putArray("indices");
+              types.set(type.getKey(), options);
+            }
+            options.withArray("indices").add(index);
+            for (String flag : List.of("searchable", "aggregatable")) {
+              boolean enabled = type.getValue().path(flag).asBoolean();
+              options.put(flag, options.path(flag).asBoolean() && enabled);
+              if (!enabled) options.withArray("non_" + flag + "_indices").add(index);
+            }
+          }
+        }
+      }
+      for (JsonNode types : fields) {
+        for (JsonNode options : types) {
+          for (String flag : List.of("searchable", "aggregatable")) {
+            String exceptions = "non_" + flag + "_indices";
+            if (options.path(exceptions).size() == options.path("indices").size())
+              ((ObjectNode) options).remove(exceptions);
+          }
+        }
+      }
     } else {
       decision
           .datasets()

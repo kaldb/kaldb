@@ -182,6 +182,69 @@ class DashboardsGatewayServiceTest {
   }
 
   @Test
+  void mergesFieldCapabilitiesAcrossAuthorizedIndexes() {
+    var mapping =
+        AuthorizedSearch.object(
+            """
+        {"mappings":{"properties":{
+          "body":{"type":"keyword"}, "off":{"type":"keyword"},
+          "on":{"type":"keyword"}, "secret":{"type":"keyword"}}}}
+        """);
+    var firstCaps =
+        AuthorizedSearch.object(
+            """
+        {"fields":{
+          "body":{"keyword":{"type":"keyword","searchable":true,"aggregatable":false,
+            "indices":["unrelated"],"non_searchable_indices":["unrelated"]}},
+          "off":{"keyword":{"type":"keyword","searchable":false,"aggregatable":false}},
+          "on":{"keyword":{"type":"keyword","searchable":true,"aggregatable":true}},
+          "secret":{"keyword":{"type":"keyword","searchable":true,"aggregatable":true}}}}
+        """);
+    var secondCaps = firstCaps.deepCopy();
+    ((com.fasterxml.jackson.databind.node.ObjectNode)
+            secondCaps.path("fields").path("body").path("keyword"))
+        .put("searchable", false)
+        .put("aggregatable", true);
+    var first = new GatewayAuthorization.Dataset(Set.of("body", "off", "on"), mapping, firstCaps);
+    var second = new GatewayAuthorization.Dataset(Set.of("body", "off", "on"), mapping, secondCaps);
+    var plan =
+        new AuthorizedSearch.Plan(
+            AuthorizedSearch.Kind.FIELD_CAPS,
+            java.util.List.of(),
+            Set.of("public", "private"),
+            false);
+    for (boolean reverse : new boolean[] {false, true}) {
+      var decision =
+          new GatewayAuthorization.Decision(
+              "reader",
+              Map.of("public", reverse ? second : first, "private", reverse ? first : second));
+      var result = AuthorizedSearch.metadata(plan, decision);
+      var fields = result.path("fields");
+      var body = fields.path("body").path("keyword");
+      assertFalse(body.path("searchable").asBoolean());
+      assertFalse(body.path("aggregatable").asBoolean());
+      assertEquals(
+          GatewayAuthorization.JSON.valueToTree(java.util.List.of(reverse ? "public" : "private")),
+          body.path("non_searchable_indices"));
+      assertEquals(
+          GatewayAuthorization.JSON.valueToTree(java.util.List.of(reverse ? "private" : "public")),
+          body.path("non_aggregatable_indices"));
+      assertEquals(Set.of("public", "private"), GatewayAuthorization.strings(body.get("indices")));
+      for (String flag : new String[] {"searchable", "aggregatable"}) {
+        assertFalse(fields.path("off").path("keyword").path(flag).asBoolean());
+        org.junit.jupiter.api.Assertions.assertTrue(
+            fields.path("on").path("keyword").path(flag).asBoolean());
+        assertFalse(fields.path("off").path("keyword").has("non_" + flag + "_indices"));
+        assertFalse(fields.path("on").path("keyword").has("non_" + flag + "_indices"));
+      }
+      assertFalse(fields.has("secret"));
+      assertEquals(
+          firstCaps.path("fields").path("body").path("keyword").path("searchable"),
+          GatewayAuthorization.JSON.getNodeFactory().booleanNode(true));
+    }
+  }
+
+  @Test
   void boundsAggregateUnfieldedQueryExpansion() {
     var dataset = largeDataset();
     var input = AuthorizedSearch.object("{\"query\":{\"bool\":{\"should\":[]}}}");
