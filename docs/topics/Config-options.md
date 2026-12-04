@@ -358,11 +358,13 @@ to allow for aggregation post-processing to occur.
 
 ```yaml
 queryConfig:
-  zipkinDefaultMaxSpans: 25000
+  zipkinDefaultMaxSpans: 10000
 ```
 
-Max spans that the zipkin endpoint will return when the API call does not include `maxSpans`. A trace with more than 
-this amount of spans will be truncated.
+Maximum spans that the Zipkin endpoint returns when the API call does not include `maxSpans`.
+The default is `10000`. Both this setting and an explicit `maxSpans` request must fit within the
+search result window of `10000`; larger values cause the query to be rejected. A trace with more
+spans than the requested limit will be truncated.
 
 ### managerConnectString
 ```yaml
