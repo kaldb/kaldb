@@ -358,11 +358,15 @@ to allow for aggregation post-processing to occur.
 
 ```yaml
 queryConfig:
-  zipkinDefaultMaxSpans: 25000
+  zipkinDefaultMaxSpans: 10000
 ```
 
-Max spans that the zipkin endpoint will return when the API call does not include `maxSpans`. A trace with more than 
-this amount of spans will be truncated.
+Maximum spans that the Zipkin endpoint returns when the API call does not include `maxSpans`.
+The default is `10000`. Query servers reject this setting at startup if it exceeds the search
+result window of `10000`; the existing minimum is `1000`. Smaller valid values are supported.
+An explicit `maxSpans` request must also fit within the search result window, or the query is
+rejected. A trace with more spans than the requested limit will be truncated. Support for larger
+traces is tracked in [issue #87](https://github.com/kaldb/kaldb/issues/87).
 
 ### managerConnectString
 ```yaml
