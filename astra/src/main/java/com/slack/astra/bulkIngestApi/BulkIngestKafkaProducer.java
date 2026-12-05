@@ -30,6 +30,7 @@ import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import org.apache.kafka.clients.producer.KafkaProducer;
@@ -96,9 +97,10 @@ public class BulkIngestKafkaProducer extends AbstractExecutionThreadService {
     this.datasetMetadataStore = datasetMetadataStore;
     this.pendingRequests = new LinkedBlockingQueue<>();
 
-    // todo - consider making this a configurable value or removing the config
+    // Idle poll timeout bounds shutdown checks; arriving requests wake the producer immediately.
     this.producerSleepMs =
         Integer.parseInt(System.getProperty("astra.bulkIngest.producerSleepMs", "50"));
+    checkArgument(producerSleepMs >= 0, "Producer idle poll timeout must be nonnegative");
 
     this.useKafkaTransactions =
         Boolean.parseBoolean(System.getProperty("astra.bulkIngest.useKafkaTransactions", "false"));
@@ -165,19 +167,23 @@ public class BulkIngestKafkaProducer extends AbstractExecutionThreadService {
   @Override
   protected void run() throws Exception {
     while (isRunning()) {
+      BulkIngestRequest firstRequest;
+      try {
+        firstRequest = pendingRequests.poll(producerSleepMs, TimeUnit.MILLISECONDS);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        return;
+      }
+      if (firstRequest == null) {
+        batchSizeGauge.set(0);
+        stallCounter.increment();
+        continue;
+      }
       List<BulkIngestRequest> requests = new ArrayList<>();
+      requests.add(firstRequest);
       pendingRequests.drainTo(requests);
       batchSizeGauge.set(requests.size());
-      if (requests.isEmpty()) {
-        try {
-          stallCounter.increment();
-          Thread.sleep(producerSleepMs);
-        } catch (InterruptedException e) {
-          return;
-        }
-      } else {
-        produceDocuments(requests);
-      }
+      produceDocuments(requests);
     }
   }
 
@@ -203,21 +209,11 @@ public class BulkIngestKafkaProducer extends AbstractExecutionThreadService {
       return produceDocumentsAndCommit(requests);
     } else {
       Map<BulkIngestRequest, BulkIngestResponse> responseMap = new HashMap<>();
-      try {
-        for (BulkIngestRequest request : requests) {
+      for (BulkIngestRequest request : requests) {
+        try {
           responseMap.put(request, produceDocuments(request.getInputDocs(), kafkaProducer));
-        }
-        for (Map.Entry<BulkIngestRequest, BulkIngestResponse> entry : responseMap.entrySet()) {
-          BulkIngestRequest key = entry.getKey();
-          BulkIngestResponse value = entry.getValue();
-          if (!key.setResponse(value)) {
-            LOG.warn("Failed to add result to the bulk ingest request, consumer thread went away?");
-            failedSetResponseCounter.increment();
-          }
-        }
-      } catch (Exception e) {
-        LOG.error("Failed to write batch to kafka", e);
-        for (BulkIngestRequest request : requests) {
+        } catch (Exception e) {
+          LOG.error("Failed to write request to kafka", e);
           responseMap.put(
               request,
               new BulkIngestResponse(
@@ -226,7 +222,12 @@ public class BulkIngestKafkaProducer extends AbstractExecutionThreadService {
                   e.getMessage()));
         }
       }
-
+      for (Map.Entry<BulkIngestRequest, BulkIngestResponse> entry : responseMap.entrySet()) {
+        if (!entry.getKey().setResponse(entry.getValue())) {
+          LOG.warn("Failed to add result to an already completed bulk ingest request");
+          failedSetResponseCounter.increment();
+        }
+      }
       return responseMap;
     }
   }
@@ -295,7 +296,7 @@ public class BulkIngestKafkaProducer extends AbstractExecutionThreadService {
       BulkIngestRequest key = entry.getKey();
       BulkIngestResponse value = entry.getValue();
       if (!key.setResponse(value)) {
-        LOG.warn("Failed to add result to the bulk ingest request, consumer thread went away?");
+        LOG.warn("Failed to add result to an already completed bulk ingest request");
         failedSetResponseCounter.increment();
       }
     }
