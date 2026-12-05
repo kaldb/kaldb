@@ -1,13 +1,12 @@
 package com.slack.astra.clusterManager;
 
 import static com.google.common.base.Preconditions.checkArgument;
-import static com.google.common.util.concurrent.Futures.addCallback;
 import static com.slack.astra.server.AstraConfig.DEFAULT_ZK_TIMEOUT_SECS;
-import static com.slack.astra.util.FutureUtils.successCountingCallback;
 import static com.slack.astra.util.TimeUtils.nanosToMillis;
 
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.util.concurrent.AbstractScheduledService;
+import com.google.common.util.concurrent.FluentFuture;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.JdkFutureAdapters;
 import com.google.common.util.concurrent.ListenableFuture;
@@ -180,8 +179,6 @@ public class ReplicaCreationService extends AbstractScheduledService {
                           && !existingReplicas.contains(snapshotMetadata.snapshotId))
               .map(
                   (snapshotMetadata) -> {
-                    // todo - consider refactoring this to return a completable future //
-                    // instead
                     ListenableFuture<?> future =
                         JdkFutureAdapters.listenInPoolThread(
                             replicaMetadataStore
@@ -197,11 +194,15 @@ public class ReplicaCreationService extends AbstractScheduledService {
                                                 ChronoUnit.MINUTES),
                                         false))
                                 .toCompletableFuture());
-                    addCallback(
-                        future,
-                        successCountingCallback(successCounter),
-                        MoreExecutors.directExecutor());
-                    return future;
+                    // Keep success accounting in the awaited FluentFuture chain: observing input
+                    // completion does not guarantee that its callbacks have finished.
+                    return FluentFuture.from(future)
+                        .transform(
+                            ignored -> {
+                              successCounter.incrementAndGet();
+                              return null;
+                            },
+                            MoreExecutors.directExecutor());
                   })
               .collect(Collectors.toUnmodifiableList());
 
