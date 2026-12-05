@@ -62,8 +62,9 @@ public class ReplicaAssignmentServiceTest {
         AstraConfigs.ZookeeperConfig.newBuilder()
             .setZkConnectString(testingServer.getConnectString())
             .setZkPathPrefix("ReplicaAssignmentServiceTest")
-            .setZkSessionTimeoutMs(1000)
-            .setZkConnectionTimeoutMs(1000)
+            // Session expiration halts the JVM; allow normal CI scheduling pauses in this fixture.
+            .setZkSessionTimeoutMs(15000)
+            .setZkConnectionTimeoutMs(15000)
             .setSleepBetweenRetriesMs(1000)
             .setZkCacheInitTimeoutMs(1000)
             .build();

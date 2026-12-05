@@ -32,8 +32,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 import org.apache.curator.test.TestingServer;
@@ -469,19 +467,8 @@ public class ReplicaCreationServiceTest {
     assertThat(AstraMetadataTestUtils.listSyncUncached(replicaMetadataStore).size()).isZero();
     assertThat(replicaMetadataStore.listSync().size()).isZero();
 
-    ExecutorService timeoutServiceExecutor = Executors.newSingleThreadExecutor();
-
     AsyncStage asyncStage = mock(AsyncStage.class);
-    when(asyncStage.toCompletableFuture())
-        .thenReturn(
-            CompletableFuture.runAsync(
-                () -> {
-                  try {
-                    Thread.sleep(30 * 1000);
-                  } catch (InterruptedException ignored) {
-                  }
-                },
-                timeoutServiceExecutor));
+    when(asyncStage.toCompletableFuture()).thenReturn(new CompletableFuture<>());
 
     // allow the first replica creation to work, and timeout the second one
     doCallRealMethod()
@@ -529,10 +516,6 @@ public class ReplicaCreationServiceTest {
 
     replicaCreationService.stopAsync();
     replicaCreationService.awaitTerminated(DEFAULT_START_STOP_DURATION);
-
-    timeoutServiceExecutor.shutdown();
-    //noinspection ResultOfMethodCallIgnored
-    timeoutServiceExecutor.awaitTermination(15, TimeUnit.SECONDS);
   }
 
   @Test
@@ -605,19 +588,9 @@ public class ReplicaCreationServiceTest {
             replicaMetadataStore, snapshotMetadataStore, managerConfig, meterRegistry);
     replicaCreationService.futuresListTimeoutSecs = 2;
 
-    ExecutorService timeoutServiceExecutor = Executors.newSingleThreadExecutor();
-
+    CompletableFuture<Void> pendingCreate = new CompletableFuture<>();
     AsyncStage asyncStage = mock(AsyncStage.class);
-    when(asyncStage.toCompletableFuture())
-        .thenReturn(
-            CompletableFuture.runAsync(
-                () -> {
-                  try {
-                    Thread.sleep(30 * 1000);
-                  } catch (InterruptedException ignored) {
-                  }
-                },
-                timeoutServiceExecutor));
+    when(asyncStage.toCompletableFuture()).thenReturn(pendingCreate);
 
     // allow the first replica creation to work, and timeout the second one
     doCallRealMethod()
@@ -628,13 +601,12 @@ public class ReplicaCreationServiceTest {
     Map<String, Integer> successfulReplicas =
         replicaCreationService.createReplicasForUnassignedSnapshots();
     assertThat(successfulReplicas.get("rep1")).isEqualTo(1);
+    assertThat(pendingCreate).isCancelled();
     assertThat(replicaMetadataStore.listSync().stream().filter(r -> r.isRestored).count()).isZero();
     assertThat(MetricsUtil.getCount(ReplicaCreationService.REPLICAS_CREATED, meterRegistry))
         .isEqualTo(1);
     assertThat(MetricsUtil.getCount(ReplicaCreationService.REPLICAS_FAILED, meterRegistry))
         .isEqualTo(1);
-
-    timeoutServiceExecutor.shutdown();
   }
 
   @Test

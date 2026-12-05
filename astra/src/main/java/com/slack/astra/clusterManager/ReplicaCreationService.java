@@ -1,9 +1,7 @@
 package com.slack.astra.clusterManager;
 
 import static com.google.common.base.Preconditions.checkArgument;
-import static com.google.common.util.concurrent.Futures.addCallback;
 import static com.slack.astra.server.AstraConfig.DEFAULT_ZK_TIMEOUT_SECS;
-import static com.slack.astra.util.FutureUtils.successCountingCallback;
 import static com.slack.astra.util.TimeUtils.nanosToMillis;
 
 import com.google.common.annotations.VisibleForTesting;
@@ -182,7 +180,9 @@ public class ReplicaCreationService extends AbstractScheduledService {
                   (snapshotMetadata) -> {
                     // todo - consider refactoring this to return a completable future //
                     // instead
-                    ListenableFuture<?> future =
+                    // Include accounting in completion so the aggregate cannot finish before the
+                    // success counter has been updated by a separate future listener.
+                    return Futures.transform(
                         JdkFutureAdapters.listenInPoolThread(
                             replicaMetadataStore
                                 .createAsync(
@@ -196,12 +196,12 @@ public class ReplicaCreationService extends AbstractScheduledService {
                                                     .getReplicaLifespanMins(),
                                                 ChronoUnit.MINUTES),
                                         false))
-                                .toCompletableFuture());
-                    addCallback(
-                        future,
-                        successCountingCallback(successCounter),
+                                .toCompletableFuture()),
+                        result -> {
+                          successCounter.incrementAndGet();
+                          return result;
+                        },
                         MoreExecutors.directExecutor());
-                    return future;
                   })
               .collect(Collectors.toUnmodifiableList());
 
