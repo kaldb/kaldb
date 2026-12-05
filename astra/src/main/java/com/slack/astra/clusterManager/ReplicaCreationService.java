@@ -1,12 +1,13 @@
 package com.slack.astra.clusterManager;
 
 import static com.google.common.base.Preconditions.checkArgument;
+import static com.google.common.util.concurrent.Futures.addCallback;
 import static com.slack.astra.server.AstraConfig.DEFAULT_ZK_TIMEOUT_SECS;
+import static com.slack.astra.util.FutureUtils.successCountingCallback;
 import static com.slack.astra.util.TimeUtils.nanosToMillis;
 
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.util.concurrent.AbstractScheduledService;
-import com.google.common.util.concurrent.FluentFuture;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.JdkFutureAdapters;
 import com.google.common.util.concurrent.ListenableFuture;
@@ -196,13 +197,11 @@ public class ReplicaCreationService extends AbstractScheduledService {
                                                 ChronoUnit.MINUTES),
                                         false))
                                 .toCompletableFuture());
-                    return FluentFuture.from(future)
-                        .transform(
-                            ignored -> {
-                              successCounter.incrementAndGet();
-                              return null;
-                            },
-                            MoreExecutors.directExecutor());
+                    addCallback(
+                        future,
+                        successCountingCallback(successCounter),
+                        MoreExecutors.directExecutor());
+                    return future;
                   })
               .collect(Collectors.toUnmodifiableList());
 

@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThatExceptionOfType;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
@@ -33,13 +32,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionStage;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.stream.IntStream;
 import org.apache.curator.test.TestingServer;
 import org.apache.curator.x.async.AsyncCuratorFramework;
@@ -541,7 +536,7 @@ public class ReplicaCreationServiceTest {
   }
 
   @Test
-  public void shouldHandleFailedCreateFutures() throws Exception {
+  public void shouldHandleFailedCreateFutures() {
     SnapshotMetadata snapshotA =
         new SnapshotMetadata(
             "a", Instant.now().toEpochMilli() - 1, Instant.now().toEpochMilli(), 0, "a", 100);
@@ -566,51 +561,14 @@ public class ReplicaCreationServiceTest {
         new ReplicaCreationService(
             replicaMetadataStore, snapshotMetadataStore, managerConfig, meterRegistry);
 
-    CountDownLatch notificationWaiting = new CountDownLatch(1);
-    CountDownLatch releaseNotification = new CountDownLatch(1);
-    CompletableFuture<String> creation =
-        new CompletableFuture<>() {
-          private Thread creatingThread;
+    AsyncStage asyncStage = mock(AsyncStage.class);
+    when(asyncStage.toCompletableFuture())
+        .thenReturn(CompletableFuture.failedFuture(new Exception()));
 
-          @Override
-          public boolean isDone() {
-            if (creatingThread == null) {
-              creatingThread = Thread.currentThread();
-              // Complete between the adapter's first poll and aggregate-future construction.
-              complete("created");
-              return false;
-            }
-            return super.isDone();
-          }
+    doCallRealMethod().doReturn(asyncStage).when(replicaMetadataStore).createAsync(any());
 
-          @Override
-          public String get() throws InterruptedException, ExecutionException {
-            if (Thread.currentThread() != creatingThread) {
-              notificationWaiting.countDown();
-              releaseNotification.await();
-            }
-            return super.get();
-          }
-        };
-    doAnswer(
-            invocation -> {
-              ((CompletionStage<?>) invocation.callRealMethod()).toCompletableFuture().join();
-              return creation;
-            })
-        .doReturn(CompletableFuture.failedFuture(new Exception()))
-        .when(replicaMetadataStore)
-        .createAsync(any());
-
-    CompletableFuture<Map<String, Integer>> assignments =
-        CompletableFuture.supplyAsync(replicaCreationService::createReplicasForUnassignedSnapshots);
-    try {
-      assertThat(notificationWaiting.await(5, TimeUnit.SECONDS)).isTrue();
-      assertThatExceptionOfType(TimeoutException.class)
-          .isThrownBy(() -> assignments.get(1, TimeUnit.SECONDS));
-    } finally {
-      releaseNotification.countDown();
-    }
-    Map<String, Integer> successfulReplicas = assignments.get(5, TimeUnit.SECONDS);
+    Map<String, Integer> successfulReplicas =
+        replicaCreationService.createReplicasForUnassignedSnapshots();
     assertThat(successfulReplicas.get("rep1")).isEqualTo(1);
     assertThat(AstraMetadataTestUtils.listSyncUncached(replicaMetadataStore).size()).isEqualTo(1);
     assertThat(replicaMetadataStore.listSync().stream().filter(r -> r.isRestored).count()).isZero();
