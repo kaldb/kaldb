@@ -5,10 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThatExceptionOfType;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doCallRealMethod;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.when;
 
 import brave.Tracing;
 import com.slack.astra.metadata.core.AstraMetadataTestUtils;
@@ -32,11 +31,14 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.IntStream;
 import org.apache.curator.test.TestingServer;
 import org.apache.curator.x.async.AsyncCuratorFramework;
-import org.apache.curator.x.async.AsyncStage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -467,12 +469,11 @@ public class ReplicaCreationServiceTest {
     assertThat(AstraMetadataTestUtils.listSyncUncached(replicaMetadataStore).size()).isZero();
     assertThat(replicaMetadataStore.listSync().size()).isZero();
 
-    AsyncStage asyncStage = mock(AsyncStage.class);
-    when(asyncStage.toCompletableFuture()).thenReturn(new CompletableFuture<>());
+    CompletableFuture<String> pendingCreation = new CompletableFuture<>();
 
     // allow the first replica creation to work, and timeout the second one
     doCallRealMethod()
-        .doReturn(asyncStage)
+        .doReturn(pendingCreation)
         .when(replicaMetadataStore)
         .createAsync(any(ReplicaMetadata.class));
 
@@ -519,7 +520,7 @@ public class ReplicaCreationServiceTest {
   }
 
   @Test
-  public void shouldHandleFailedCreateFutures() {
+  public void shouldHandleFailedCreateFutures() throws Exception {
     SnapshotMetadata snapshotA =
         new SnapshotMetadata(
             "a", Instant.now().toEpochMilli() - 1, Instant.now().toEpochMilli(), 0, "a", 100);
@@ -544,14 +545,51 @@ public class ReplicaCreationServiceTest {
         new ReplicaCreationService(
             replicaMetadataStore, snapshotMetadataStore, managerConfig, meterRegistry);
 
-    AsyncStage asyncStage = mock(AsyncStage.class);
-    when(asyncStage.toCompletableFuture())
-        .thenReturn(CompletableFuture.failedFuture(new Exception()));
+    CountDownLatch notificationWaiting = new CountDownLatch(1);
+    CountDownLatch releaseNotification = new CountDownLatch(1);
+    CompletableFuture<String> creation =
+        new CompletableFuture<>() {
+          private Thread creatingThread;
 
-    doCallRealMethod().doReturn(asyncStage).when(replicaMetadataStore).createAsync(any());
+          @Override
+          public boolean isDone() {
+            if (creatingThread == null) {
+              creatingThread = Thread.currentThread();
+              // Complete between the adapter's first poll and aggregate-future construction.
+              complete("created");
+              return false;
+            }
+            return super.isDone();
+          }
 
-    Map<String, Integer> successfulReplicas =
-        replicaCreationService.createReplicasForUnassignedSnapshots();
+          @Override
+          public String get() throws InterruptedException, ExecutionException {
+            if (Thread.currentThread() != creatingThread) {
+              notificationWaiting.countDown();
+              releaseNotification.await();
+            }
+            return super.get();
+          }
+        };
+    doAnswer(
+            invocation -> {
+              ((CompletionStage<?>) invocation.callRealMethod()).toCompletableFuture().join();
+              return creation;
+            })
+        .doReturn(CompletableFuture.failedFuture(new Exception()))
+        .when(replicaMetadataStore)
+        .createAsync(any());
+
+    CompletableFuture<Map<String, Integer>> assignments =
+        CompletableFuture.supplyAsync(replicaCreationService::createReplicasForUnassignedSnapshots);
+    try {
+      assertThat(notificationWaiting.await(5, TimeUnit.SECONDS)).isTrue();
+      assertThatExceptionOfType(TimeoutException.class)
+          .isThrownBy(() -> assignments.get(1, TimeUnit.SECONDS));
+    } finally {
+      releaseNotification.countDown();
+    }
+    Map<String, Integer> successfulReplicas = assignments.get(5, TimeUnit.SECONDS);
     assertThat(successfulReplicas.get("rep1")).isEqualTo(1);
     assertThat(AstraMetadataTestUtils.listSyncUncached(replicaMetadataStore).size()).isEqualTo(1);
     assertThat(replicaMetadataStore.listSync().stream().filter(r -> r.isRestored).count()).isZero();
@@ -588,20 +626,18 @@ public class ReplicaCreationServiceTest {
             replicaMetadataStore, snapshotMetadataStore, managerConfig, meterRegistry);
     replicaCreationService.futuresListTimeoutSecs = 2;
 
-    CompletableFuture<Void> pendingCreate = new CompletableFuture<>();
-    AsyncStage asyncStage = mock(AsyncStage.class);
-    when(asyncStage.toCompletableFuture()).thenReturn(pendingCreate);
+    CompletableFuture<String> pendingCreation = new CompletableFuture<>();
 
     // allow the first replica creation to work, and timeout the second one
     doCallRealMethod()
-        .doReturn(asyncStage)
+        .doReturn(pendingCreation)
         .when(replicaMetadataStore)
         .createAsync(any(ReplicaMetadata.class));
 
     Map<String, Integer> successfulReplicas =
         replicaCreationService.createReplicasForUnassignedSnapshots();
     assertThat(successfulReplicas.get("rep1")).isEqualTo(1);
-    assertThat(pendingCreate).isCancelled();
+    assertThat(pendingCreation).isCancelled();
     assertThat(replicaMetadataStore.listSync().stream().filter(r -> r.isRestored).count()).isZero();
     assertThat(MetricsUtil.getCount(ReplicaCreationService.REPLICAS_CREATED, meterRegistry))
         .isEqualTo(1);

@@ -6,6 +6,7 @@ import static com.slack.astra.util.TimeUtils.nanosToMillis;
 
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.util.concurrent.AbstractScheduledService;
+import com.google.common.util.concurrent.FluentFuture;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.JdkFutureAdapters;
 import com.google.common.util.concurrent.ListenableFuture;
@@ -178,11 +179,7 @@ public class ReplicaCreationService extends AbstractScheduledService {
                           && !existingReplicas.contains(snapshotMetadata.snapshotId))
               .map(
                   (snapshotMetadata) -> {
-                    // todo - consider refactoring this to return a completable future //
-                    // instead
-                    // Include accounting in completion so the aggregate cannot finish before the
-                    // success counter has been updated by a separate future listener.
-                    return Futures.transform(
+                    ListenableFuture<?> future =
                         JdkFutureAdapters.listenInPoolThread(
                             replicaMetadataStore
                                 .createAsync(
@@ -196,12 +193,16 @@ public class ReplicaCreationService extends AbstractScheduledService {
                                                     .getReplicaLifespanMins(),
                                                 ChronoUnit.MINUTES),
                                         false))
-                                .toCompletableFuture()),
-                        result -> {
-                          successCounter.incrementAndGet();
-                          return result;
-                        },
-                        MoreExecutors.directExecutor());
+                                .toCompletableFuture());
+                    // Keep success accounting in the awaited FluentFuture chain: observing input
+                    // completion does not guarantee that its callbacks have finished.
+                    return FluentFuture.from(future)
+                        .transform(
+                            ignored -> {
+                              successCounter.incrementAndGet();
+                              return null;
+                            },
+                            MoreExecutors.directExecutor());
                   })
               .collect(Collectors.toUnmodifiableList());
 
