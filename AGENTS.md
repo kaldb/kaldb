@@ -9,6 +9,15 @@ This file provides guidance to coding agents working in this repository.
 - Interpret "merge with main" as updating the PR's feature branch from the main/default branch, not as permission to merge the PR into main.
 - This policy takes precedence over skill workflows that suggest merging or finishing a branch.
 
+## GitHub PR CI Completion Policy
+
+- After every push to a GitHub PR, record the pushed commit SHA and monitor all applicable build and test checks for that exact commit. A successful push or passing local tests does not complete the task.
+- Wait for queued and running checks to finish before handing the task back. Inspect failures, diagnose their root cause, implement fixes, run relevant local validation, commit and push the fixes, and repeat until the latest PR commit has passing CI.
+- Authorization to push a PR change includes monitoring and repairing CI failures on that PR. Continue without asking for routine confirmation; respect sandbox approvals and any separate restrictions on destructive actions, production changes, and PR merges.
+- Do not disable or weaken checks, skip failing tests, or repeatedly rerun unexplained failures to obtain a green build. Investigate flaky failures and track unresolved root causes.
+- Verify the PR head SHA still matches the commit whose checks passed before reporting success. Report the commit and check results with a link to the PR or workflow run.
+- If an external outage, missing credentials, or another blocker prevents completion, report the evidence and what is needed to proceed. Do not describe pending, failed, cancelled, or unexpectedly missing checks as green.
+
 ## Local Development Permissions
 
 - Routine local Docker/Compose commands, local read-only inspection, GitHub CLI (`gh`) commands, Maven builds/tests, and Git fetch are preapproved when needed for the current task. Use the local Docker context; remote or production operations need explicit authorization.
