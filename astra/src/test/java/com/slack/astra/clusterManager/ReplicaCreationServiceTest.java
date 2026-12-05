@@ -637,6 +637,7 @@ public class ReplicaCreationServiceTest {
     Map<String, Integer> successfulReplicas =
         replicaCreationService.createReplicasForUnassignedSnapshots();
     assertThat(successfulReplicas.get("rep1")).isEqualTo(1);
+    assertThat(pendingCreation).isCancelled();
     assertThat(replicaMetadataStore.listSync().stream().filter(r -> r.isRestored).count()).isZero();
     assertThat(MetricsUtil.getCount(ReplicaCreationService.REPLICAS_CREATED, meterRegistry))
         .isEqualTo(1);

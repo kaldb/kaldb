@@ -55,6 +55,18 @@ public class AstraConfigTest {
     throw new IOException("Unable to find project file: " + relativePath);
   }
 
+  /** Verifies that YAML configuration can enable the dedicated-only cluster flag. */
+  @Test
+  public void shouldParseDedicatedOnlyClusterFlag() throws Exception {
+    String configWithDedicatedPartitions =
+        readResource("test_config.yaml")
+            .replace("  allPartitionsDedicated: false", "  allPartitionsDedicated: true");
+
+    AstraConfigs.AstraConfig config = AstraConfig.fromYamlConfig(configWithDedicatedPartitions);
+
+    assertThat(config.getClusterConfig().getAllPartitionsDedicated()).isTrue();
+  }
+
   @Test
   public void testInitWithMissingConfigFile() {
     assertThatExceptionOfType(IllegalArgumentException.class)
@@ -518,6 +530,7 @@ public class AstraConfigTest {
     final AstraConfigs.ClusterConfig clusterConfig = config.getClusterConfig();
     assertThat(clusterConfig.getClusterName()).isEqualTo("test_astra_cluster");
     assertThat(clusterConfig.getEnv()).isEqualTo("test_astra_env");
+    assertThat(clusterConfig.getAllPartitionsDedicated()).isFalse();
 
     final AstraConfigs.ManagerConfig.ReplicaCreationServiceConfig replicaCreationServiceConfig =
         managerConfig.getReplicaCreationServiceConfig();
