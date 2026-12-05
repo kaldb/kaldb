@@ -179,8 +179,6 @@ public class ReplicaCreationService extends AbstractScheduledService {
                           && !existingReplicas.contains(snapshotMetadata.snapshotId))
               .map(
                   (snapshotMetadata) -> {
-                    // todo - consider refactoring this to return a completable future //
-                    // instead
                     ListenableFuture<?> future =
                         JdkFutureAdapters.listenInPoolThread(
                             replicaMetadataStore
@@ -196,6 +194,8 @@ public class ReplicaCreationService extends AbstractScheduledService {
                                                 ChronoUnit.MINUTES),
                                         false))
                                 .toCompletableFuture());
+                    // Keep success accounting in the awaited FluentFuture chain: observing input
+                    // completion does not guarantee that its callbacks have finished.
                     return FluentFuture.from(future)
                         .transform(
                             ignored -> {
