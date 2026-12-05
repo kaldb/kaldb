@@ -38,6 +38,7 @@ import org.apache.lucene.store.ByteBuffersDirectory;
 import org.apache.lucene.store.Directory;
 import org.apache.lucene.util.BytesRef;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -58,31 +59,6 @@ import org.opensearch.search.aggregations.metrics.InternalAvg;
 
 public class OpenSearchAdapterTest {
   private static Tracing tracing;
-
-  @Test
-  public void shouldKeepIndexIdentityOutOfSharedSettings() {
-    assertThat(
-            AstraIndexSettings.getSharedServiceSettings()
-                .hasValue(IndexMetadata.SETTING_INDEX_UUID))
-        .isFalse();
-  }
-
-  @Test
-  public void shouldCreateDistinctIndexIdentities() {
-    IndexSettings firstAdapterSettings = AstraIndexSettings.create();
-    IndexSettings secondAdapterSettings = AstraIndexSettings.create();
-    assertThat(firstAdapterSettings.getIndex().getUUID())
-        .isNotEqualTo(secondAdapterSettings.getIndex().getUUID());
-  }
-
-  private record TestIndex(Directory directory, DirectoryReader reader, IndexSearcher searcher)
-      implements AutoCloseable {
-    @Override
-    public void close() throws IOException {
-      reader.close();
-      directory.close();
-    }
-  }
 
   private static TestIndex buildTwoSegmentKeywordIndex(String shardName) throws IOException {
     Directory directory = new ByteBuffersDirectory();
@@ -140,6 +116,16 @@ public class OpenSearchAdapterTest {
     }
   }
 
+  private record TestIndex(Directory directory, DirectoryReader reader, IndexSearcher searcher)
+      implements AutoCloseable {
+    /** Releases the test reader and its in-memory directory. */
+    @Override
+    public void close() throws IOException {
+      reader.close();
+      directory.close();
+    }
+  }
+
   @RegisterExtension
   public TemporaryLogStoreAndSearcherExtension logStoreAndSearcherRule =
       new TemporaryLogStoreAndSearcherExtension(false);
@@ -171,6 +157,32 @@ public class OpenSearchAdapterTest {
     openSearchAdapter = new OpenSearchAdapter(fieldDefBuilder.build());
     // We need to reload the schema so that query optimizations take into account the schema
     openSearchAdapter.reloadSchema();
+  }
+
+  /** Releases the fixture adapter's field-data service after each test, including failed tests. */
+  @AfterEach
+  public void afterEach() throws IOException {
+    openSearchAdapter.close();
+  }
+
+  /** Verifies shared service settings do not own a synthetic adapter index identity. */
+  @Test
+  public void shouldKeepIndexIdentityOutOfSharedSettings() {
+    assertThat(
+            AstraIndexSettings.getSharedServiceSettings()
+                .hasValue(IndexMetadata.SETTING_INDEX_UUID))
+        .isFalse();
+  }
+
+  /**
+   * Verifies independently created adapter settings have distinct index UUIDs for cache cleanup.
+   */
+  @Test
+  public void shouldCreateDistinctIndexIdentities() {
+    IndexSettings firstAdapterSettings = AstraIndexSettings.create();
+    IndexSettings secondAdapterSettings = AstraIndexSettings.create();
+    assertThat(firstAdapterSettings.getIndex().getUUID())
+        .isNotEqualTo(secondAdapterSettings.getIndex().getUUID());
   }
 
   @Test
@@ -209,6 +221,7 @@ public class OpenSearchAdapterTest {
     // todo - we don't have access to the package local methods for extra asserts - use reflection?
   }
 
+  /** Verifies field-data reuse and cleanup of a closed adapter without evicting another adapter. */
   @Test
   public void shouldReuseFieldDataAndCleanOnlyTheClosedAdapter() throws Exception {
     OpenSearchAdapter.cleanFieldDataCache();
@@ -451,11 +464,8 @@ public class OpenSearchAdapterTest {
     ImmutableMap<String, LuceneFieldDef> chunkSchema =
         ImmutableMap.of(".ipv4", new LuceneFieldDef(".ipv4", FieldType.IP.name, false, true, true));
 
-    // Create a new OpenSearchAdapter instance with this schema
-    OpenSearchAdapter adapter = new OpenSearchAdapter(chunkSchema);
-
     // Run loadSchema and assert it passes (does not throw an exception)
-    try {
+    try (OpenSearchAdapter adapter = new OpenSearchAdapter(chunkSchema)) {
       adapter.loadSchema(); // This should pass
     } catch (RuntimeException e) {
       // The test fails if the exception message contains "name cannot be empty string"
@@ -472,11 +482,8 @@ public class OpenSearchAdapterTest {
             "something.ipv4",
             new LuceneFieldDef("something.ipv4", FieldType.IP.name, false, true, true));
 
-    // Create a new OpenSearchAdapter instance with this schema
-    OpenSearchAdapter adapter = new OpenSearchAdapter(chunkSchema);
-
     // Run loadSchema and assert it passes (does not throw an exception)
-    try {
+    try (OpenSearchAdapter adapter = new OpenSearchAdapter(chunkSchema)) {
       adapter.loadSchema(); // This should pass
     } catch (RuntimeException e) {
       // The test fails if there is any exception

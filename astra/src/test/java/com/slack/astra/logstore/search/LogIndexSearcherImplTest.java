@@ -260,6 +260,7 @@ public class LogIndexSearcherImplTest {
       featureFlagEnabledStrictLogStore.closeAll();
     }
 
+    /** Verifies storedFields() redacts protected source fields while preserving other fields. */
     @Test
     public void testRedactionAppliesToStoredFieldsReadPath() throws Exception {
       String redactionName = "testStoredFieldsRedaction";
@@ -268,36 +269,40 @@ public class LogIndexSearcherImplTest {
 
       TemporaryLogStoreAndSearcherExtension logStoreAndSearcher =
           new TemporaryLogStoreAndSearcherExtension(true);
-      logStoreAndSearcher.logStore.addMessage(SpanUtil.makeSpan(1, Instant.now()));
-      logStoreAndSearcher.logStore.commit();
-      logStoreAndSearcher.logStore.refresh();
-
-      fieldRedactionMetadataStore.createSync(
-          new FieldRedactionMetadata(redactionName, "message", start, end));
-      await()
-          .until(
-              () ->
-                  AstraMetadataTestUtils.listSyncUncached(fieldRedactionMetadataStore).size() == 1);
-      Thread.sleep(redactionUpdateServiceConfig.getRedactionUpdatePeriodSecs() * 1000);
-
-      // Read _source through storedFields() rather than through logSearcher.search(). The leaf
-      // reader exposes more than one way to reach stored fields, and a redaction wrapper that
-      // only covers the path the searcher happens to use today is one upstream API change away
-      // from returning unredacted data.
-      SearcherManager searcherManager =
-          logStoreAndSearcher.logStore.getAstraSearcherManager().getLuceneSearcherManager();
-      IndexSearcher searcher = searcherManager.acquire();
       try {
-        String source =
-            searcher.storedFields().document(0).get(LogMessage.SystemField.SOURCE.fieldName);
-        assertThat(source).contains("REDACTED");
-        assertThat(source).doesNotContain("The identifier in this message is Message1");
-        // fields outside the redaction are returned intact
-        assertThat(source).contains("String-1");
+        logStoreAndSearcher.logStore.addMessage(SpanUtil.makeSpan(1, Instant.now()));
+        logStoreAndSearcher.logStore.commit();
+        logStoreAndSearcher.logStore.refresh();
+
+        fieldRedactionMetadataStore.createSync(
+            new FieldRedactionMetadata(redactionName, "message", start, end));
+        await()
+            .until(
+                () ->
+                    AstraMetadataTestUtils.listSyncUncached(fieldRedactionMetadataStore).size()
+                        == 1);
+        Thread.sleep(redactionUpdateServiceConfig.getRedactionUpdatePeriodSecs() * 1000);
+
+        // Read _source through storedFields() rather than through logSearcher.search(). The leaf
+        // reader exposes more than one way to reach stored fields, and a redaction wrapper that
+        // only covers the path the searcher happens to use today is one upstream API change away
+        // from returning unredacted data.
+        SearcherManager searcherManager =
+            logStoreAndSearcher.logStore.getAstraSearcherManager().getLuceneSearcherManager();
+        IndexSearcher searcher = searcherManager.acquire();
+        try {
+          String source =
+              searcher.storedFields().document(0).get(LogMessage.SystemField.SOURCE.fieldName);
+          assertThat(source).contains("REDACTED");
+          assertThat(source).doesNotContain("The identifier in this message is Message1");
+          // fields outside the redaction are returned intact
+          assertThat(source).contains("String-1");
+        } finally {
+          searcherManager.release(searcher);
+        }
       } finally {
-        searcherManager.release(searcher);
+        logStoreAndSearcher.closeAll();
       }
-      logStoreAndSearcher.closeAll();
     }
 
     @Test

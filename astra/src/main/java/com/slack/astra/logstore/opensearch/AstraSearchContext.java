@@ -585,6 +585,7 @@ public class AstraSearchContext extends SearchContext {
     return bucketCollectorProcessor;
   }
 
+  /** Returns one slice because Astra executes each chunk search without a slicing executor. */
   @Override
   public int getTargetMaxSliceCount() {
     return 1;
