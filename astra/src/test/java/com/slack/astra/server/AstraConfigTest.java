@@ -53,6 +53,7 @@ public class AstraConfigTest {
     throw new IOException("Unable to find project file: " + relativePath);
   }
 
+  /** Verifies that YAML configuration can enable the dedicated-only cluster flag. */
   @Test
   public void shouldParseDedicatedOnlyClusterFlag() throws Exception {
     String configWithDedicatedPartitions =

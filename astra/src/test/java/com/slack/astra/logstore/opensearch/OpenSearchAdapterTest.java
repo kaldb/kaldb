@@ -155,6 +155,7 @@ public class OpenSearchAdapterTest {
     assertThat(scopedQuery.toString()).contains("_timesinceepoch:[1 TO 100]");
   }
 
+  /** Verifies that disabling dataset scoping omits only Astra's injected dataset filter. */
   @Test
   public void shouldOmitInjectedDatasetFilterWhenPolicyIsDisabled() throws Exception {
     BoolQueryBuilder boolQueryBuilder =
@@ -172,6 +173,7 @@ public class OpenSearchAdapterTest {
     assertThat(unscopedQuery.toString()).isEqualTo("#_timesinceepoch:[1 TO 100]");
   }
 
+  /** Verifies that disabling dataset scoping preserves an explicit service_name query clause. */
   @Test
   public void shouldRetainUserAuthoredServiceNameFilterWhenPolicyIsDisabled() throws Exception {
     BoolQueryBuilder boolQueryBuilder =

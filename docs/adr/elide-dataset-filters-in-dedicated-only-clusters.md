@@ -40,7 +40,8 @@ assignment metadata alone does not establish this property for retained data.
 
 - Question: Who decides whether the injected filter can be omitted?
   Answer: The operator does, using trusted static cluster configuration. Query clients cannot
-  select or override this policy.
+  select the policy, but local requests supply the chunk ids it trusts. Index and cache gRPC
+  endpoints must therefore accept only trusted coordinator traffic.
 
 - Question: Is it enough that current dataset assignments are dedicated?
   Answer: No. The invariant must cover all live and persisted chunks that can be selected by a
@@ -60,6 +61,14 @@ assignment metadata alone does not establish this property for retained data.
 - Question: Does this remove a `service_name` clause explicitly supplied by the user?
   Answer: No. It omits only the dataset-scoping clause injected by Astra. The user's query is
   otherwise unchanged.
+
+- Question: Does the local gRPC service authenticate coordinators or validate chunk ownership?
+  Answer: No. The deployment must restrict index and cache gRPC access to trusted coordinators,
+  using network policy or an authenticated service proxy. External query clients must go through
+  the query coordinator. A caller with direct access can supply another dataset's chunk ids and
+  bypass dataset scoping when this option is enabled. Leave the option disabled if this access
+  boundary cannot be guaranteed. Dataset selectors and injected filters are not tenant
+  authorization; that requires separate access controls.
 
 - Question: What happens for `_all` and `*` dataset selectors?
   Answer: Their behavior is unchanged; Astra does not inject a dataset filter for them today.
@@ -97,6 +106,12 @@ bool all_partitions_dedicated = 3;
 The option is static configuration and requires a node restart to change. It must have the same
 value on every index and cache node. The default remains the existing shared-cluster behavior.
 
+Index and cache gRPC endpoints are trusted internal services. Restrict access to trusted
+coordinators at the deployment boundary; this change does not add caller authentication or
+per-chunk ownership validation. Merely putting the endpoints on a private network is insufficient
+if untrusted query clients can reach them. The coordinator must resolve the requested dataset to
+chunk ids rather than forwarding arbitrary client-supplied chunk ids.
+
 The flag is an operator assertion about the entire searchable retention horizon. It must not be
 enabled merely because `DatasetMetadata.usingDedicatedPartitions` is currently true. Before
 enabling it, operators must establish that no searchable live or persisted chunk can contain data
@@ -130,14 +145,16 @@ query is built. For a concrete dataset:
 
 ```text
 allPartitionsDedicated = false  add service_name = requested dataset
-allPartitionsDedicated = true   execute the user query without the injected clause
+allPartitionsDedicated = true, no chunk ids  add service_name = requested dataset
+allPartitionsDedicated = true, chunk ids present  omit the injected clause
 ```
 
 Dataset-selector validation still runs in both modes. Explicit `service_name` clauses in the
 user's query are retained. `_all` and `*` continue to bypass injected dataset scoping.
 
-No client-controlled policy field is added to `SearchRequest`. This keeps the data-isolation
-decision at the server trust boundary rather than allowing an untrusted caller to disable it.
+No client-controlled policy field is added to `SearchRequest`. The local configuration controls
+whether elision is enabled, but chunk ids remain request input. It is the restricted deployment
+boundary, together with trusted coordinator routing, that makes those ids trustworthy.
 
 ### Observability
 
@@ -156,6 +173,8 @@ The preferred rollout is:
    require waiting for shared historical chunks to expire, ensuring active chunks cannot span an
    unsafe assignment transition, and enforcing the rule that a partition is not reassigned until
    all chunks and snapshots from its previous dataset are no longer searchable.
+   Verify that index and cache gRPC endpoints accept only trusted coordinator traffic, and that
+   external clients can reach only the query coordinator.
 2. Deploy the new binary with `allPartitionsDedicated: false`.
 3. Enable the option consistently on index and cache nodes and restart them.
 
@@ -219,5 +238,7 @@ Costs:
 
 - Mixed clusters do not receive the optimization, even for their dedicated chunks.
 - Operators must prove and maintain a cluster-wide historical invariant.
+- Operators must restrict local gRPC access to trusted coordinators; the application does not
+  authenticate callers or validate chunk ownership.
 - Enabling the option incorrectly can break dataset isolation; Astra does not validate the
   assertion at runtime.

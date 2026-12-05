@@ -503,6 +503,7 @@ public class AstraLocalQueryServiceTest {
     assertThat(response.getFulfilledSnapshots()).isZero();
   }
 
+  /** Verifies that dedicated-only clusters omit the dataset filter for chunk-scoped queries. */
   @Test
   public void shouldDisableDatasetFilterForDedicatedOnlyClusters() {
     @SuppressWarnings("unchecked")

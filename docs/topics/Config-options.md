@@ -683,7 +683,15 @@ used for metrics instrumentation.
 </def>
 <def title="allPartitionsDedicated">
 When `true`, index and cache nodes omit Astra's automatically injected `service_name` filter from
-concrete-dataset queries. The default is `false`.
+chunk-scoped concrete-dataset queries. Requests with an empty `chunkIds` list retain the filter.
+The default is `false`.
+
+Restrict index and cache gRPC endpoints to trusted coordinator traffic using network policy or an
+authenticated service proxy. External query clients must use the query coordinator. Astra does not
+authenticate local gRPC callers or validate that supplied chunk IDs belong to the requested dataset;
+a caller with direct access can supply another dataset's chunk IDs and bypass dataset scoping.
+Leave this option disabled if that access boundary cannot be guaranteed. This option does not
+provide tenant authorization.
 
 Enable this only if every live chunk and every persisted chunk that can still be searched was
 produced under dedicated-only partition routing. Current partition assignments alone do not prove

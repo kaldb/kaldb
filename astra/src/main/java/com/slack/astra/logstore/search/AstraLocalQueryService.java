@@ -21,6 +21,9 @@ public class AstraLocalQueryService<T> extends AstraQueryServiceBase {
   /**
    * Creates a local query service using trusted cluster configuration for dataset isolation.
    *
+   * <p>When filter elision is enabled, deployment access controls must restrict this service to
+   * trusted coordinators. This service does not authenticate callers or validate chunk ownership.
+   *
    * @param allPartitionsDedicated true only when every searchable chunk contains data for the
    *     dataset whose dedicated assignment selects it
    */
@@ -41,7 +44,9 @@ public class AstraLocalQueryService<T> extends AstraQueryServiceBase {
     LOG.debug("Received search request: {}", request);
     ScopedSpan span = Tracing.currentTracer().startScopedSpan("AstraLocalQueryService.doSearch");
     // Filter elision assumes this node only searches chunks the coordinator selected for the
-    // requested dataset. A request without chunk ids falls back to searching every chunk in the
+    // requested dataset. Deployment access controls must restrict callers to trusted coordinators;
+    // chunk ids alone do not establish caller trust or dataset ownership.
+    // A request without chunk ids falls back to searching every chunk in the
     // time range, and this node hosts chunks for other datasets, so keep the filter in that case.
     boolean applyFilter = applyDatasetFilter || request.getChunkIdsCount() == 0;
     SearchQuery query = SearchResultUtils.fromSearchRequest(request, applyFilter);

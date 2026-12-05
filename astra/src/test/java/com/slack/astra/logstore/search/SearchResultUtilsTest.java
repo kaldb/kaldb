@@ -25,6 +25,7 @@ import org.opensearch.search.aggregations.bucket.terms.TermsAggregationBuilder;
 
 public class SearchResultUtilsTest {
 
+  /** Verifies that request conversion preserves the local service's dataset-filter policy. */
   @Test
   public void shouldPropagateDatasetFilterPolicyFromTrustedLocalService() {
     AstraSearch.SearchRequest searchRequest =
