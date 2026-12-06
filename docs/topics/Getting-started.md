@@ -28,7 +28,7 @@ and Manager partition catalog are configured separately. Compose sets the Manage
 minimum partition count to one for this single-indexer setup. If you ran
 `./quick_start.sh`, these setup steps are already applied. The script defaults to
 a partition capacity of `1000000000`, leaving room for additional datasets such as
-traces; override the initial capacity with `ASTRA_QUICK_START_PARTITION_MAX_CAPACITY`.
+traces; override the initial capacity with `KALDB_QUICK_START_PARTITION_MAX_CAPACITY`.
 This setting applies only when the script creates partition `0`; rerunning the script
 preserves the capacity of an existing partition.
 
@@ -86,7 +86,7 @@ http://localhost:5601/app/discover
 
 In OpenSearch Dashboards, create a data view named `test` and set the time field to `@timestamp`.
 
-- Dashboards queries Astra for user log data through the `astra_dashboards_gateway`.
+- Dashboards queries Astra for user log data through the `kaldb_dashboards_gateway`.
 - Dashboards' own saved objects and UI state are stored in the `opensearch` container's persistent
   volume.
 - The gateway is the single OpenSearch-compatible endpoint that Dashboards talks to.

@@ -76,22 +76,22 @@ services:
     ports:
       - '5601:5601'
     environment:
-      OPENSEARCH_HOSTS: '["http://astra_dashboards_gateway:9200"]'
+      OPENSEARCH_HOSTS: '["http://kaldb_dashboards_gateway:9200"]'
       DISABLE_SECURITY_DASHBOARDS_PLUGIN: "true"
     depends_on:
-      astra_dashboards_gateway:
+      kaldb_dashboards_gateway:
         condition: service_healthy
       opensearch:
         condition: service_healthy
 
-  astra_dashboards_gateway:
+  kaldb_dashboards_gateway:
     build:
       context: .
       dockerfile: contrib/dashboards-gateway.Dockerfile
     image: 'kaldb/dashboards-gateway:local'
-    container_name: dep_astra_dashboards_gateway
+    container_name: dep_kaldb_dashboards_gateway
     environment:
-      ASTRA_URL: 'http://astra-query:8081'
+      ASTRA_URL: 'http://kaldb-query:8081'
       OPENSEARCH_URL: 'http://opensearch:9200'
       LISTEN_PORT: '9200'
       MAX_REQUEST_BYTES: '10485760'
@@ -100,7 +100,7 @@ services:
       <<: *healthcheck-common
       start_period: 5s
     depends_on:
-      - astra_query
+      - kaldb_query
       - opensearch
 
   s3:
@@ -118,16 +118,16 @@ services:
       - 9411:9411
 
   #to build this image run 'docker build -t kaldb/kaldb:local .'
-  astra_preprocessor:
+  kaldb_preprocessor:
     image: 'kaldb/kaldb:local'
-    container_name: astra_preprocessor
+    container_name: kaldb_preprocessor
     ports:
       - 8086:8086
     environment:
       # Node specific settings
       - NODE_ROLES=PREPROCESSOR
       - ASTRA_PREPROCESSOR_USE_BULK_API=true
-      - ASTRA_PREPROCESSOR_SERVER_ADDRESS=astra_preprocessor
+      - ASTRA_PREPROCESSOR_SERVER_ADDRESS=kaldb_preprocessor
       - ASTRA_PREPROCESSOR_OTLP_TRACE_DATASET_NAME=${ASTRA_PREPROCESSOR_OTLP_TRACE_DATASET_NAME:-otel-demo-traces}
       # Shared settings
       - ASTRA_ZK_CONNECTION_STRING=zookeeper:2181
@@ -141,15 +141,15 @@ services:
       - s3
       - openzipkin
 
-  astra_index:
+  kaldb_index:
     image: 'kaldb/kaldb:local'
-    container_name: astra_index
+    container_name: kaldb_index
     ports:
       - 8080:8080
     environment:
       # Node specific settings
       - NODE_ROLES=INDEX
-      - ASTRA_INDEX_SERVER_ADDRESS=astra_index
+      - ASTRA_INDEX_SERVER_ADDRESS=kaldb_index
       # Shared settings
       - ASTRA_ZK_CONNECTION_STRING=zookeeper:2181
       - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
@@ -157,21 +157,21 @@ services:
       - S3_ENDPOINT=http://dep_s3:9090
       - S3_PATH_PREFIX=${S3_PATH_PREFIX:-}
     depends_on:
-      - astra_preprocessor
+      - kaldb_preprocessor
     networks:
       default:
         aliases:
-          - astra-index
+          - kaldb-index
 
-  astra_manager:
+  kaldb_manager:
     image: 'kaldb/kaldb:local'
-    container_name: astra_manager
+    container_name: kaldb_manager
     ports:
       - 8083:8083
     environment:
       # Node specific settings
       - NODE_ROLES=MANAGER
-      - ASTRA_MANAGER_SERVER_ADDRESS=astra_manager
+      - ASTRA_MANAGER_SERVER_ADDRESS=kaldb_manager
       # The local stack has one Kafka partition and one indexer.
       - ASTRA_MANAGER_API_MIN_NUMBER_OF_PARTITIONS=1
       # Shared settings
@@ -181,18 +181,18 @@ services:
       - S3_ENDPOINT=http://dep_s3:9090
       - S3_PATH_PREFIX=${S3_PATH_PREFIX:-}
     depends_on:
-      - astra_preprocessor
+      - kaldb_preprocessor
 
-  astra_query:
+  kaldb_query:
     image: 'kaldb/kaldb:local'
-    container_name: astra_query
+    container_name: kaldb_query
     ports:
       - 8081:8081
     environment:
       # Node specific settings
       - NODE_ROLES=QUERY
-      - ASTRA_QUERY_SERVER_ADDRESS=astra_query
-      - ASTRA_MANAGER_CONNECTION_STRING=astra_manager:8083
+      - ASTRA_QUERY_SERVER_ADDRESS=kaldb_query
+      - ASTRA_MANAGER_CONNECTION_STRING=kaldb_manager:8083
       # Shared settings
       - ASTRA_ZK_CONNECTION_STRING=zookeeper:2181
       - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
@@ -200,21 +200,21 @@ services:
       - S3_ENDPOINT=http://dep_s3:9090
       - S3_PATH_PREFIX=${S3_PATH_PREFIX:-}
     depends_on:
-      - astra_preprocessor
+      - kaldb_preprocessor
     networks:
       default:
         aliases:
-          - astra-query
+          - kaldb-query
 
-  astra_cache:
+  kaldb_cache:
     image: 'kaldb/kaldb:local'
-    container_name: astra_cache
+    container_name: kaldb_cache
     ports:
       - 8082:8082
     environment:
       # Node specific settings
       - NODE_ROLES=CACHE
-      - ASTRA_CACHE_SERVER_ADDRESS=astra_cache
+      - ASTRA_CACHE_SERVER_ADDRESS=kaldb_cache
       # Shared settings
       - ASTRA_ZK_CONNECTION_STRING=zookeeper:2181
       - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
@@ -222,17 +222,17 @@ services:
       - S3_ENDPOINT=http://dep_s3:9090
       - S3_PATH_PREFIX=${S3_PATH_PREFIX:-}
     depends_on:
-      - astra_preprocessor
+      - kaldb_preprocessor
 
-  astra_recovery:
+  kaldb_recovery:
     image: 'kaldb/kaldb:local'
-    container_name: astra_recovery
+    container_name: kaldb_recovery
     ports:
       - 8085:8085
     environment:
       # Node specific settings
       - NODE_ROLES=RECOVERY
-      - ASTRA_RECOVERY_SERVER_ADDRESS=astra_recovery
+      - ASTRA_RECOVERY_SERVER_ADDRESS=kaldb_recovery
       # Shared settings
       - ASTRA_ZK_CONNECTION_STRING=zookeeper:2181
       - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
@@ -240,7 +240,7 @@ services:
       - S3_ENDPOINT=http://dep_s3:9090
       - S3_PATH_PREFIX=${S3_PATH_PREFIX:-}
     depends_on:
-      - astra_preprocessor
+      - kaldb_preprocessor
 
 volumes:
   opensearch-data1:

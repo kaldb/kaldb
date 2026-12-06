@@ -74,7 +74,7 @@ Configuration is managed through YAML files and environment variables. The main 
 
 To run Astra with a specific config:
 ```bash
-java -jar astra/target/astra.jar /path/to/config.yaml
+java -jar astra/target/kaldb.jar /path/to/config.yaml
 ```
 
 ## Architecture Overview

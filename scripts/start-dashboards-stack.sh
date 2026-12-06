@@ -61,7 +61,7 @@ wait_for_gateway() {
 
   log "Waiting for Dashboards gateway ..."
   for _ in $(seq 1 "$attempts"); do
-    if docker exec dep_astra_dashboards_gateway curl -fsS \
+    if docker exec dep_kaldb_dashboards_gateway curl -fsS \
       "http://localhost:9200/_astra/gateway/health" >/dev/null 2>&1; then
       return 0
     fi

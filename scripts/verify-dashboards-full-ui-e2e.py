@@ -182,7 +182,7 @@ def run_gateway_command(
     ]
     if body is not None:
         command.extend(["-H", "Content-Type: application/json"])
-    command.append(f"http://astra_dashboards_gateway:9200{path}")
+    command.append(f"http://kaldb_dashboards_gateway:9200{path}")
     if body is not None:
         command.extend(["--data-binary", "@-"])
 
