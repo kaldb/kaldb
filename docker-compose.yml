@@ -52,7 +52,7 @@ services:
       GF_PLUGINS_PREINSTALL_AUTO_UPDATE: "false"
 
   opensearch:
-    image: 'opensearchproject/opensearch:2.11.1'
+    image: 'opensearchproject/opensearch:3.7.0'
     container_name: dep_opensearch
     environment:
       - cluster.name=opensearch-local
@@ -71,7 +71,7 @@ services:
       start_period: 10s
 
   opensearch_dashboards:
-    image: 'opensearchproject/opensearch-dashboards:2.11.1'
+    image: 'opensearchproject/opensearch-dashboards:3.7.0'
     container_name: dep_opensearch_dashboards
     ports:
       - '5601:5601'
