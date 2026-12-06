@@ -8,7 +8,7 @@ datasources:
   - name: Astra Trace
     type: zipkin
     access: proxy
-    url: "host.docker.internal:8081"
+    url: "http://kaldb-query:8081"
     basicAuth: false
     basicAuthUser:
     basicAuthPassword:
@@ -17,7 +17,7 @@ datasources:
   - name: Astra Query
     type: elasticsearch
     access: proxy
-    url: "host.docker.internal:8081"
+    url: "http://kaldb-query:8081"
     password:
     user:
     database: test
@@ -36,7 +36,7 @@ datasources:
   - name: Astra Index
     type: elasticsearch
     access: proxy
-    url: "host.docker.internal:8080"
+    url: "http://kaldb-query:8081"
     password:
     user:
     database: test

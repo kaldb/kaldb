@@ -88,7 +88,7 @@ query engine.
 ## OpenSearch Dashboards gateway model
 
 Grafana remains Astra's first-class UI integration. For OpenSearch Dashboards, Astra uses a
-gateway model instead of pointing Dashboards straight at `astra_query`.
+gateway model instead of pointing Dashboards straight at `kaldb_query`.
 
 In that model:
 

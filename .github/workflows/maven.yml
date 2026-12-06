@@ -72,7 +72,7 @@ jobs:
       if: steps.filter.outputs.java == 'true'
       run: |
         set -euo pipefail
-        for jar in astra/target/astra.jar benchmarks/target/benchmarks.jar contrib/dashboards-gateway/target/tools-dashboards-gateway.jar tools/loadgen/target/tools-loadgen.jar; do
+        for jar in astra/target/kaldb.jar benchmarks/target/benchmarks.jar contrib/dashboards-gateway/target/tools-dashboards-gateway.jar tools/loadgen/target/tools-loadgen.jar; do
           for file in LICENSE NOTICE; do
             unzip -p "$jar" "META-INF/kaldb/$file" | cmp - "$file"
           done
