@@ -36,7 +36,7 @@ datasources:
   - name: Astra Index
     type: elasticsearch
     access: proxy
-    url: "http://kaldb-index:8080"
+    url: "http://kaldb-query:8081"
     password:
     user:
     database: test
