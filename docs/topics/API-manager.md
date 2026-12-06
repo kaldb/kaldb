@@ -8,7 +8,7 @@ Armeria. Default-valued proto3 fields may be omitted from responses. In practice
 - `provisionedCapacity` may be absent when it is `0`
 
 <api-doc openapi-path="../api/manager_api.yaml">
-    <api-endpoint endpoint="/slack.proto.astra.ManagerApiService/CreateDatasetMetadata" method="POST">
+    <api-endpoint endpoint="/kaldb.proto.ManagerApiService/CreateDatasetMetadata" method="POST">
         <request>
             <sample lang="JSON">
                 {
@@ -28,7 +28,7 @@ Armeria. Default-valued proto3 fields may be omitted from responses. In practice
             </sample>
         </response>
     </api-endpoint>
-    <api-endpoint endpoint="/slack.proto.astra.ManagerApiService/GetDatasetMetadata" method="POST">
+    <api-endpoint endpoint="/kaldb.proto.ManagerApiService/GetDatasetMetadata" method="POST">
         <request>
             <sample lang="JSON">
                 {
@@ -66,7 +66,7 @@ Armeria. Default-valued proto3 fields may be omitted from responses. In practice
             </sample>
         </response>
     </api-endpoint>
-    <api-endpoint endpoint="/slack.proto.astra.ManagerApiService/ListDatasetMetadata" method="POST">
+    <api-endpoint endpoint="/kaldb.proto.ManagerApiService/ListDatasetMetadata" method="POST">
         <response type="200">
             <sample lang="JSON">
                 {
@@ -106,7 +106,7 @@ Armeria. Default-valued proto3 fields may be omitted from responses. In practice
             </sample>
         </response>
     </api-endpoint>
-    <api-endpoint endpoint="/slack.proto.astra.ManagerApiService/RestoreReplica" method="POST">
+    <api-endpoint endpoint="/kaldb.proto.ManagerApiService/RestoreReplica" method="POST">
         <request> 
             <sample lang="JSON">
                 {
@@ -124,7 +124,7 @@ Armeria. Default-valued proto3 fields may be omitted from responses. In practice
             </sample>
         </response>
     </api-endpoint>
-    <api-endpoint endpoint="/slack.proto.astra.ManagerApiService/RestoreReplicaIds" method="POST">
+    <api-endpoint endpoint="/kaldb.proto.ManagerApiService/RestoreReplicaIds" method="POST">
         <request>
             <sample lang="JSON">
                 {
@@ -142,7 +142,7 @@ Armeria. Default-valued proto3 fields may be omitted from responses. In practice
             </sample>
         </response>
     </api-endpoint>
-    <api-endpoint endpoint="/slack.proto.astra.ManagerApiService/UpdateDatasetMetadata" method="POST">
+    <api-endpoint endpoint="/kaldb.proto.ManagerApiService/UpdateDatasetMetadata" method="POST">
         <request>
             <sample lang="JSON">
                 {
@@ -162,7 +162,7 @@ Armeria. Default-valued proto3 fields may be omitted from responses. In practice
             </sample>
         </response>
     </api-endpoint>
-    <api-endpoint endpoint="/slack.proto.astra.ManagerApiService/UpdatePartitionAssignment" method="POST">
+    <api-endpoint endpoint="/kaldb.proto.ManagerApiService/UpdatePartitionAssignment" method="POST">
         <request>
             <sample lang="JSON" title="Manual assignment">
                 {
@@ -201,7 +201,7 @@ Armeria. Default-valued proto3 fields may be omitted from responses. In practice
             </sample>
         </response>
     </api-endpoint>
-    <api-endpoint endpoint="/slack.proto.astra.ManagerApiService/CreatePartition" method="POST">
+    <api-endpoint endpoint="/kaldb.proto.ManagerApiService/CreatePartition" method="POST">
         <request>
             <sample lang="JSON">
                 {
@@ -219,7 +219,7 @@ Armeria. Default-valued proto3 fields may be omitted from responses. In practice
             </sample>
         </response>
     </api-endpoint>
-    <api-endpoint endpoint="/slack.proto.astra.ManagerApiService/ListPartitionMetadata" method="POST">
+    <api-endpoint endpoint="/kaldb.proto.ManagerApiService/ListPartitionMetadata" method="POST">
         <response type="200">
             <sample lang="JSON">
                 {
@@ -252,7 +252,7 @@ Armeria. Default-valued proto3 fields may be omitted from responses. In practice
             </sample>
         </response>
     </api-endpoint>
-    <api-endpoint endpoint="/slack.proto.astra.ManagerApiService/DeletePartition" method="POST">
+    <api-endpoint endpoint="/kaldb.proto.ManagerApiService/DeletePartition" method="POST">
         <request>
             <sample lang="JSON">
                 {

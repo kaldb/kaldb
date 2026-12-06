@@ -12,7 +12,7 @@ Definitions for the OpenSearch compatible API, queryable via the Grafana and end
             <sample lang="JSON">
                 {
                     "version": {
-                        "distribution": "astra",
+                        "distribution": "kaldb",
                         "number": "0.0.1",
                         "lucene_version": "9.7.0"
                     }

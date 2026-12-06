@@ -16,15 +16,15 @@ Superseded by: `n/a`
 
 ## Motivation
 
-Astra's OpenSearch-compatible search API currently rejects any request whose
+KalDB's OpenSearch-compatible search API currently rejects any request whose
 top-level `aggs` object contains more than one named aggregation. The guard
 lives in `OpenSearchRequest.getAggregationJson` and throws
 `NotImplementedException`, which surfaces to clients as HTTP 500.
 
 This is not a limitation in Lucene or in OpenSearch's aggregation framework.
-The bug is in Astra's glue code. OpenSearch already models top-level
+The bug is in KalDB's glue code. OpenSearch already models top-level
 aggregations as a collection, can execute sibling aggregators in a single scan
-pass, and can reduce them into a combined `InternalAggregations` result. Astra
+pass, and can reduce them into a combined `InternalAggregations` result. KalDB
 collapses that collection to a single element at several points in its request,
 execution, transport, and response paths.
 
@@ -42,7 +42,7 @@ The single-aggregation assumption appears in at least these places:
 
 Customers work around this by splitting sibling aggregations across multiple
 `_msearch` sub-requests. That is functionally workable but operationally wrong.
-It leaks an Astra-specific limitation into clients and duplicates work that the
+It leaks a KalDB-specific limitation into clients and duplicates work that the
 server should be able to amortize.
 
 The amortization story matters. For a request with `N` sibling top-level
@@ -70,15 +70,15 @@ substantially; they are only "modest" when the repeated traversal cost is small
 compared with the per-document aggregation work that remains necessary for each
 sibling.
 
-If Astra stays as-is, dashboards and clients that expect standard OpenSearch
+If KalDB stays as-is, dashboards and clients that expect standard OpenSearch
 sibling aggregation behavior will continue to fail or require application-side
 query splitting.
 
 ## Questions
 
-- Question: Should Astra continue to require users to split sibling
+- Question: Should KalDB continue to require users to split sibling
   aggregations into multiple `_msearch` requests?
-  Answer: No. That leaks an Astra-specific limitation into clients, multiplies
+  Answer: No. That leaks a KalDB-specific limitation into clients, multiplies
   fan-out and setup work, and preserves a compatibility gap with OpenSearch.
 
 - Question: Is removing only the request parser guard sufficient?
@@ -86,9 +86,9 @@ query splitting.
   would continue to drop siblings or fail during reduction, transport, or
   response shaping.
 
-- Question: What internal representation should Astra use for top-level
+- Question: What internal representation should KalDB use for top-level
   sibling aggregations?
-  Answer: Astra should use OpenSearch's native `InternalAggregations`
+  Answer: KalDB should use OpenSearch's native `InternalAggregations`
   collection end-to-end rather than extracting only the first
   `InternalAggregation`.
 
@@ -139,7 +139,7 @@ The implementation should:
   APIs so sibling results are reduced by name and pipeline behavior remains
   correct.
 - Serialize and deserialize the full `InternalAggregations` payload across
-  Astra's internal transport boundary.
+  KalDB's internal transport boundary.
 - Emit the final OpenSearch response with one entry per sibling under the
   standard top-level `"aggregations"` object, keyed by the user-supplied
   aggregation name.
@@ -151,7 +151,7 @@ methods that imply one top-level aggregation result.
 ## Rejected Alternatives
 
 - Keep the `_msearch` workaround as the supported path.
-  Rejected because it leaks Astra's limitation into clients, multiplies
+  Rejected because it leaks KalDB's limitation into clients, multiplies
   fan-out and setup work, and preserves a compatibility gap with OpenSearch.
 
 - Accept multiple siblings at the API layer but execute them sequentially on
@@ -159,7 +159,7 @@ methods that imply one top-level aggregation result.
   Rejected because it gives up the main server-side efficiency benefit of
   sharing one scan pass across all sibling aggregations.
 
-- Introduce an Astra-specific transport or response representation for multiple
+- Introduce a KalDB-specific transport or response representation for multiple
   top-level aggregations.
   Rejected because OpenSearch already provides the right internal and external
   representation, and diverging from it would increase long-term maintenance
@@ -169,12 +169,12 @@ methods that imply one top-level aggregation result.
 
 Benefits:
 
-- Astra would accept a standard OpenSearch request shape that currently fails.
+- KalDB would accept a standard OpenSearch request shape that currently fails.
 - Query nodes would fan out one request instead of forcing clients to
   coordinate multiple `_msearch` sub-requests.
 - Per-chunk query rewrite, filter traversal, reader setup, and request fan-out
   would be amortized across all sibling aggregations in the request.
-- The implementation would align Astra with OpenSearch's intended aggregation
+- The implementation would align KalDB with OpenSearch's intended aggregation
   model instead of preserving a local special case.
 
 Costs:

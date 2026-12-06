@@ -10,9 +10,9 @@
         </license>
     </licenses>
 
-    <name>Astra Parent Project</name>
-    <groupId>com.slack.astra</groupId>
-    <artifactId>astra-parent</artifactId>
+    <name>KalDB Parent Project</name>
+    <groupId>com.kaldb</groupId>
+    <artifactId>kaldb-parent</artifactId>
     <version>0.1-SNAPSHOT</version>
     <packaging>pom</packaging>
 
@@ -22,7 +22,7 @@
 
     <modules>
         <module>benchmarks</module>
-        <module>astra</module>
+        <module>kaldb</module>
         <module>contrib/dashboards-gateway</module>
         <module>tools/loadgen</module>
     </modules>

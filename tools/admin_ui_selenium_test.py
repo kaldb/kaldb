@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-End-to-end Selenium smoke test for the Astra admin UI.
+End-to-end Selenium smoke test for the KalDB admin UI.
 
 This script expects a manager instance with the admin UI already running.
 

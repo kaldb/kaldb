@@ -13,4 +13,4 @@ The script was modified to generate each major section based on metric name pref
 * Armeria metrics: `armeria`
 * GRPC metrics: `grpc`
 * Processor metrics: `system` and `process`
-* Astra: everything not matching one of the above
+* KalDB: everything not matching one of the above

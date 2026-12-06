@@ -1,7 +1,7 @@
 Synthetic data probe
 ====================
 
-The synthetic data probe is packaged inside `astra.jar`. It continuously writes
+The synthetic data probe is packaged inside `kaldb.jar`. It continuously writes
 synthetic documents through `_bulk`, queries those documents back through
 `_msearch`, and exposes Prometheus metrics on `/metrics`.
 
@@ -11,7 +11,7 @@ design motivation and production monitoring model.
 Run it from a built KalDB image or local jar with:
 
 ```bash
-java --enable-preview -cp /astra.jar com.slack.astra.tools.syntheticdataprobe.SyntheticDataProbeMain
+java --enable-preview -cp /kaldb.jar com.kaldb.tools.syntheticdataprobe.SyntheticDataProbeMain
 ```
 
 Useful environment variables:
@@ -44,32 +44,8 @@ the backlog over later cycles rather than dropping missed buckets.
 
 Span generator tool
 ===================
-spangen is a cli tool that can generate spans from the command line. 
-
-```
-> ./spangen  -id 100 -trace-id 200 -start-micros 1234 -duration-micros 5 -string-tag test:1234 -int-tag count:123 -dataset test_dataset
-{
-    "id": "MTAw",
-    "trace_id": "MjAw",
-    "timestamp": 1234,
-    "duration": 5,
-    "tags": [
-        {
-            "key": "test",
-            "v_str": "1234"
-        },
-        {
-            "key": "count",
-            "v_type": 2,
-            "v_int64": 123
-        },
-        {
-            "key": "__dataset",
-            "v_str": "test_dataset"
-        }
-    ]
-}
-```
+`spangen` generates KalDB trace spans from the command line. See the
+[span-generator guide](spangen/README.md) for build, usage, and protobuf regeneration commands.
 
 Sample run:
 

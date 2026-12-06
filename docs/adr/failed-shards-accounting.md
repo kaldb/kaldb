@@ -6,7 +6,7 @@ Proposed.
 
 ## Problem
 
-Astra can return a partial OpenSearch search result when logical shard coverage is lost during
+KalDB can return a partial OpenSearch search result when logical shard coverage is lost during
 query execution.
 
 One concrete example is:
@@ -38,7 +38,7 @@ Dashboards reacts to:
 - `_shards.total`
 - `_shards.failed`
 
-It does not understand Astra-specific node-health counters such as:
+It does not understand KalDB-specific node-health counters such as:
 
 - `failedNodes`
 - `totalNodes`
@@ -47,7 +47,7 @@ Those node counters should not be repurposed to mean lost logical shard coverage
 
 ## Proposed Decision
 
-For this narrow scope, if Astra loses logical shard coverage during a search, it should:
+For this narrow scope, if KalDB loses logical shard coverage during a search, it should:
 
 1. count that as a failed shard
 2. leave node-failure counters unchanged
@@ -65,7 +65,7 @@ The four cases are encoded once as named factories on `SearchResult` —
 `missingQueryableSnapshotCoverage(N)` — each fixing the
 `(requestedSnapshots, fulfilledSnapshots, failedNodes, totalNodes)` tuple. See the
 catalog comment at the top of
-`astra/src/main/java/com/slack/astra/logstore/search/SearchResult.java` for the
+`kaldb/src/main/java/com/kaldb/logstore/search/SearchResult.java` for the
 authoritative invariant.
 
 ## Consequences
@@ -77,7 +77,7 @@ Positive:
 
 Tradeoff:
 
-- Astra reuses snapshot coverage accounting for `_shards`, using `requestedSnapshots` and
+- KalDB reuses snapshot coverage accounting for `_shards`, using `requestedSnapshots` and
   `fulfilledSnapshots` as the internal coverage model
 
 ## Addendum: Why `_shards.skipped` Should Stay `0`
@@ -85,9 +85,9 @@ Tradeoff:
 OpenSearch uses `_shards.skipped` for shards that were in scope for the request but were later
 pruned by a prefilter phase because the engine could prove they could not match.
 
-Astra does not currently have an equivalent query-aware shard prefilter phase.
+KalDB does not currently have an equivalent query-aware shard prefilter phase.
 
-What Astra does have is earlier metadata filtering:
+What KalDB does have is earlier metadata filtering:
 
 - dataset partition filtering
 - snapshot time-range filtering
@@ -102,5 +102,5 @@ As a result:
 - matched snapshots with no queryable `SearchMetadata` are not "skipped"; they are incomplete
   shard coverage and should contribute to `_shards.failed`
 
-Until Astra implements an actual prefilter step that proves an in-scope logical shard cannot
+Until KalDB implements an actual prefilter step that proves an in-scope logical shard cannot
 match, `_shards.skipped` should remain `0`.

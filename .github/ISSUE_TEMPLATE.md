@@ -23,7 +23,7 @@ Filling out the following details about bugs will help us solve your issue soone
 
 #### Reproducible in:
 
-Astra version:
+KalDB version:
 
 Java version:
 

@@ -13,7 +13,7 @@ TMP_TEST_FIXTURE=""
 TMP_UI_TEST_FIXTURE=""
 
 HOST_BULK_URL="http://localhost:8086/_bulk"
-DOCKER_BULK_URL="http://astra_preprocessor:8086/_bulk"
+DOCKER_BULK_URL="http://kaldb_preprocessor:8086/_bulk"
 
 if [[ "$USE_DOCKER_EXEC" == "1" ]]; then
   BULK_URL="$DOCKER_BULK_URL"

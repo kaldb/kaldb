@@ -13,12 +13,12 @@ The query service is a stateless service that contains no data. It executes the 
 * Returns the response to the UI.
 
 The query service exposes an OpenSearch API over HTTP so existing UIs like Grafana and
-OpenSearch-compatible frontends can query the data in Astra.
+OpenSearch-compatible frontends can query the data in KalDB.
 
-For OpenSearch Dashboards specifically, the architecture uses a gateway in front of Astra query:
+For OpenSearch Dashboards specifically, the architecture uses a gateway in front of KalDB query:
 
 * Dashboards sends all traffic to that gateway.
-* The gateway forwards user-index log/search requests to Astra.
+* The gateway forwards user-index log/search requests to KalDB.
 * The gateway keeps Dashboards' own hidden-index metadata traffic on OpenSearch.
 
 ### Search protocol

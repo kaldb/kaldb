@@ -10,5 +10,5 @@ COPY --from=build /work/contrib/dashboards-gateway/target/tools-dashboards-gatew
 # The pinned AL2023 image provides curl-minimal for the HTTP healthcheck.
 RUN curl --version
 HEALTHCHECK --interval=5s --timeout=5s --start-period=5s --retries=20 \
-  CMD curl -fsS http://localhost:9200/_astra/gateway/health
+  CMD curl -fsS http://localhost:9200/_kaldb/gateway/health
 ENTRYPOINT ["java", "-jar", "/dashboards-gateway.jar"]

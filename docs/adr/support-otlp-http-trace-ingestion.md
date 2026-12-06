@@ -37,7 +37,7 @@ an OTLP receiver can reuse it after converting spans to KalDB's trace format.
   hyphens, matching the existing dataset-name rules. Blank, invalid, or repeated headers return
   HTTP 400 without ingesting data; they do not silently use the default.
 - `preprocessorConfig.otlpTraceDatasetName` selects the fallback when the header is absent. The
-  sample config exposes `ASTRA_PREPROCESSOR_OTLP_TRACE_DATASET_NAME`; omitted or blank values use `otel_traces`.
+  sample config exposes `KALDB_PREPROCESSOR_OTLP_TRACE_DATASET_NAME`; omitted or blank values use `otel_traces`.
   Leading and trailing whitespace is removed. Protobuf tag `15` identifies this config field.
 - The preprocessor records separate OTLP byte/span/error counters and ingest latency.
 

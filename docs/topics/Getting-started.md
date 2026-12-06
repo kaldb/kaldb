@@ -8,7 +8,7 @@ project.
 
 ## Quick start
 
-1. Build and run docker compose to bring up dependencies and Astra nodes
+1. Build and run docker compose to bring up dependencies and KalDB nodes
 ```bash
 docker build -t kaldb/kaldb:local .
 
@@ -28,23 +28,23 @@ and Manager partition catalog are configured separately. Compose sets the Manage
 minimum partition count to one for this single-indexer setup. If you ran
 `./quick_start.sh`, these setup steps are already applied. The script defaults to
 a partition capacity of `1000000000`, leaving room for additional datasets such as
-traces; override the initial capacity with `ASTRA_QUICK_START_PARTITION_MAX_CAPACITY`.
+traces; override the initial capacity with `KALDB_QUICK_START_PARTITION_MAX_CAPACITY`.
 This setting applies only when the script creates partition `0`; rerunning the script
 preserves the capacity of an existing partition.
 
 ```bash
-curl --fail-with-body -XPOST -H 'content-type: application/json; charset=utf-8; protocol=gRPC' http://localhost:8083'/slack.proto.astra.ManagerApiService/CreatePartition' -d '{
+curl --fail-with-body -XPOST -H 'content-type: application/json; charset=utf-8; protocol=gRPC' http://localhost:8083'/kaldb.proto.ManagerApiService/CreatePartition' -d '{
   "partitionId": "0",
   "maxCapacity": "1000000000"
 }'
 
-curl --fail-with-body -XPOST -H 'content-type: application/json; charset=utf-8; protocol=gRPC' http://localhost:8083'/slack.proto.astra.ManagerApiService/CreateDatasetMetadata' -d '{
+curl --fail-with-body -XPOST -H 'content-type: application/json; charset=utf-8; protocol=gRPC' http://localhost:8083'/kaldb.proto.ManagerApiService/CreateDatasetMetadata' -d '{
   "name": "test",
   "owner": "test@email.com",
   "serviceNamePattern": "test"
 }'
 
-curl --fail-with-body -XPOST -H 'content-type: application/json; charset=utf-8; protocol=gRPC' http://localhost:8083'/slack.proto.astra.ManagerApiService/UpdatePartitionAssignment' -d '{
+curl --fail-with-body -XPOST -H 'content-type: application/json; charset=utf-8; protocol=gRPC' http://localhost:8083'/kaldb.proto.ManagerApiService/UpdatePartitionAssignment' -d '{
   "name": "test",
   "throughputBytes": "4000000",
   "partitionIds": ["0"]
@@ -86,14 +86,14 @@ http://localhost:5601/app/discover
 
 In OpenSearch Dashboards, create a data view named `test` and set the time field to `@timestamp`.
 
-- Dashboards queries Astra for user log data through the `astra_dashboards_gateway`.
+- Dashboards queries KalDB for user log data through the `kaldb_dashboards_gateway`.
 - Dashboards' own saved objects and UI state are stored in the `opensearch` container's persistent
   volume.
 - The gateway is the single OpenSearch-compatible endpoint that Dashboards talks to.
-- The gateway routes user-index log/search APIs to Astra while keeping Dashboards system-index
+- The gateway routes user-index log/search APIs to KalDB while keeping Dashboards system-index
   traffic on OpenSearch.
 - If you remove the OpenSearch volume, your Dashboards data views and saved searches are lost, but
-  the Astra log data is unaffected.
+  the KalDB log data is unaffected.
 
 For a continuous synthetic stream, run `tools/loadgen` directly:
 

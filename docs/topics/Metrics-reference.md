@@ -3,7 +3,7 @@
 Reference of available Prometheus metrics and common labels.
 
 ## Prometheus metric types
-Astra exposes metrics using one of the three following Prometheus types.
+KalDB exposes metrics using one of the three following Prometheus types.
 
 <deflist>
     <def title="counter">
@@ -30,25 +30,25 @@ Astra exposes metrics using one of the three following Prometheus types.
 Labels automatically applied to all exported Prometheus metrics.
 <deflist type="full">
     <snippet id="common-configs">
-        <def title="astra_cluster_name">
+        <def title="kaldb_cluster_name">
             Cluster name, as defined in <a href="Config-options.md#clusterconfig"><path>clusterConfig.clusterName</path>.</a>
         </def>
-        <def title="astra_component">
+        <def title="kaldb_component">
             Node type, one of valid <a href="Config-options.md#noderoles">node roles.</a>
             <code-block>
                 query, index, cache, manager, recovery, preprocessor
             </code-block>
         </def>
-        <def title="astra_env">
+        <def title="kaldb_env">
             Cluster environment, as defined in <a href="Config-options.md#clusterconfig"><path>clusterConfig.env</path>.</a>
         </def>
     </snippet>
 </deflist>
 
-## Astra metrics
+## KalDB metrics
 
 <deflist type="full" sorted="asc">
-      <def title="astra_index_commits_seconds | summary">
+      <def title="kaldb_index_commits_seconds | summary">
         <deflist type="full" collapsible="true">
       <def title="labels" default-state="collapsed">
         <deflist type="full">
@@ -57,7 +57,7 @@ Labels automatically applied to all exported Prometheus metrics.
       </def>
     </deflist>
   </def>
-  <def title="astra_index_commits_seconds_max | gauge">
+  <def title="kaldb_index_commits_seconds_max | gauge">
         <deflist type="full" collapsible="true">
       <def title="labels" default-state="collapsed">
         <deflist type="full">
@@ -66,7 +66,7 @@ Labels automatically applied to all exported Prometheus metrics.
       </def>
     </deflist>
   </def>
-  <def title="astra_index_final_merges_seconds | summary">
+  <def title="kaldb_index_final_merges_seconds | summary">
         <deflist type="full" collapsible="true">
       <def title="labels" default-state="collapsed">
         <deflist type="full">
@@ -75,7 +75,7 @@ Labels automatically applied to all exported Prometheus metrics.
       </def>
     </deflist>
   </def>
-  <def title="astra_index_final_merges_seconds_max | gauge">
+  <def title="kaldb_index_final_merges_seconds_max | gauge">
         <deflist type="full" collapsible="true">
       <def title="labels" default-state="collapsed">
         <deflist type="full">
@@ -84,7 +84,7 @@ Labels automatically applied to all exported Prometheus metrics.
       </def>
     </deflist>
   </def>
-  <def title="astra_index_merge_count_total | counter">
+  <def title="kaldb_index_merge_count_total | counter">
         <deflist type="full" collapsible="true">
       <def title="labels" default-state="collapsed">
         <deflist type="full">
@@ -93,7 +93,7 @@ Labels automatically applied to all exported Prometheus metrics.
       </def>
     </deflist>
   </def>
-  <def title="astra_index_merge_stall_threads | gauge">
+  <def title="kaldb_index_merge_stall_threads | gauge">
         <deflist type="full" collapsible="true">
       <def title="labels" default-state="collapsed">
         <deflist type="full">
@@ -102,7 +102,7 @@ Labels automatically applied to all exported Prometheus metrics.
       </def>
     </deflist>
   </def>
-  <def title="astra_index_merge_stall_time_ms_total | counter">
+  <def title="kaldb_index_merge_stall_time_ms_total | counter">
         <deflist type="full" collapsible="true">
       <def title="labels" default-state="collapsed">
         <deflist type="full">
@@ -111,7 +111,7 @@ Labels automatically applied to all exported Prometheus metrics.
       </def>
     </deflist>
   </def>
-  <def title="astra_index_refreshes_seconds | summary">
+  <def title="kaldb_index_refreshes_seconds | summary">
         <deflist type="full" collapsible="true">
       <def title="labels" default-state="collapsed">
         <deflist type="full">
@@ -120,7 +120,7 @@ Labels automatically applied to all exported Prometheus metrics.
       </def>
     </deflist>
   </def>
-  <def title="astra_index_refreshes_seconds_max | gauge">
+  <def title="kaldb_index_refreshes_seconds_max | gauge">
         <deflist type="full" collapsible="true">
       <def title="labels" default-state="collapsed">
         <deflist type="full">
@@ -129,7 +129,7 @@ Labels automatically applied to all exported Prometheus metrics.
       </def>
     </deflist>
   </def>
-  <def title="astra_preprocessor_bulk_ingest_seconds | summary">
+  <def title="kaldb_preprocessor_bulk_ingest_seconds | summary">
         <deflist type="full" collapsible="true">
       <def title="labels" default-state="collapsed">
         <deflist type="full">
@@ -138,7 +138,7 @@ Labels automatically applied to all exported Prometheus metrics.
       </def>
     </deflist>
   </def>
-  <def title="astra_preprocessor_bulk_ingest_seconds_max | gauge">
+  <def title="kaldb_preprocessor_bulk_ingest_seconds_max | gauge">
         <deflist type="full" collapsible="true">
       <def title="labels" default-state="collapsed">
         <deflist type="full">
@@ -147,7 +147,7 @@ Labels automatically applied to all exported Prometheus metrics.
       </def>
     </deflist>
   </def>
-  <def title="astra_preprocessor_incoming_byte_total | counter">
+  <def title="kaldb_preprocessor_incoming_byte_total | counter">
         <deflist type="full" collapsible="true">
       <def title="labels" default-state="collapsed">
         <deflist type="full">
@@ -156,7 +156,7 @@ Labels automatically applied to all exported Prometheus metrics.
       </def>
     </deflist>
   </def>
-  <def title="astra_preprocessor_incoming_docs_total | counter">
+  <def title="kaldb_preprocessor_incoming_docs_total | counter">
         <deflist type="full" collapsible="true">
       <def title="labels" default-state="collapsed">
         <deflist type="full">

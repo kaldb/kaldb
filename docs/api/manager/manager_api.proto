@@ -1,7 +1,7 @@
 syntax = "proto3";
-package slack.proto.astra;
-option java_package = "com.slack.astra.proto.manager_api";
-option go_package = "slack.com/astra/proto/manager_api";
+package kaldb.proto;
+option java_package = "com.kaldb.proto.manager_api";
+option go_package = "github.com/kaldb/kaldb/tools/spangen/generated/managerapipb";
 import "annotations.proto";
 
 // Describes a set of partitions along with their effective start and end times
@@ -50,25 +50,25 @@ service ManagerApiService {
   // CreateDataset initializes a new dataset in the metadata store with no initial allocated capacity
   rpc CreateDatasetMetadata(CreateDatasetMetadataRequest) returns (DatasetMetadata) {
     option (google.api.http) = {
-      post: "/slack.proto.astra.ManagerApiService/CreateDatasetMetadata"
+      post: "/kaldb.proto.ManagerApiService/CreateDatasetMetadata"
     };
   }
   // UpdateDataset updates an existing dataset with new metadata
   rpc UpdateDatasetMetadata(UpdateDatasetMetadataRequest) returns (DatasetMetadata) {
     option (google.api.http) = {
-      post: "/slack.proto.astra.ManagerApiService/UpdateDatasetMetadata"
+      post: "/kaldb.proto.ManagerApiService/UpdateDatasetMetadata"
     };
   }
   // GetDataset returns a single dataset metadata by name
   rpc GetDatasetMetadata(GetDatasetMetadataRequest) returns (DatasetMetadata) {
     option (google.api.http) = {
-      post: "/slack.proto.astra.ManagerApiService/GetDatasetMetadata"
+      post: "/kaldb.proto.ManagerApiService/GetDatasetMetadata"
     };
   }
   // ListDatasets returns all available datasets from the metadata store
   rpc ListDatasetMetadata(ListDatasetMetadataRequest) returns (ListDatasetMetadataResponse) {
     option (google.api.http) = {
-      post: "/slack.proto.astra.ManagerApiService/ListDatasetMetadata"
+      post: "/kaldb.proto.ManagerApiService/ListDatasetMetadata"
     };
   }
   // UpdatePartitionAssignment records an explicit partition assignment when partition_ids is
@@ -76,38 +76,38 @@ service ManagerApiService {
   // partition catalog using throughput, minimum partition count, and dedication mode.
   rpc UpdatePartitionAssignment(UpdatePartitionAssignmentRequest) returns (UpdatePartitionAssignmentResponse) {
     option (google.api.http) = {
-      post: "/slack.proto.astra.ManagerApiService/UpdatePartitionAssignment"
+      post: "/kaldb.proto.ManagerApiService/UpdatePartitionAssignment"
     };
   }
 
   rpc RestoreReplica(RestoreReplicaRequest) returns (RestoreReplicaResponse) {
     option (google.api.http) = {
-      post: "/slack.proto.astra.ManagerApiService/RestoreReplica"
+      post: "/kaldb.proto.ManagerApiService/RestoreReplica"
     };
   }
   rpc RestoreReplicaIds(RestoreReplicaIdsRequest) returns (RestoreReplicaIdsResponse) {
     option (google.api.http) = {
-      post: "/slack.proto.astra.ManagerApiService/RestoreReplicaIds"
+      post: "/kaldb.proto.ManagerApiService/RestoreReplicaIds"
     };
   }
   // CreatePartition adds a new entry to the partition catalog.
   rpc CreatePartition(CreatePartitionRequest) returns (PartitionMetadata) {
     option (google.api.http) = {
-      post: "/slack.proto.astra.ManagerApiService/CreatePartition"
+      post: "/kaldb.proto.ManagerApiService/CreatePartition"
     };
   }
 
   // DeletePartition removes an unused partition from the partition catalog.
   rpc DeletePartition(DeletePartitionRequest) returns (DeletePartitionResponse) {
     option (google.api.http) = {
-      post: "/slack.proto.astra.ManagerApiService/DeletePartition"
+      post: "/kaldb.proto.ManagerApiService/DeletePartition"
     };
   }
 
   // ListPartitionMetadata returns the current calculated capacity and occupancy for each partition.
   rpc ListPartitionMetadata(ListPartitionRequest) returns (ListPartitionMetadataResponse) {
     option (google.api.http) = {
-      post: "/slack.proto.astra.ManagerApiService/ListPartitionMetadata"
+      post: "/kaldb.proto.ManagerApiService/ListPartitionMetadata"
     };
   }
 }

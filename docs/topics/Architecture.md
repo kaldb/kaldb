@@ -1,9 +1,9 @@
 # Architecture
 
-Design goals, system components, and data architecture for Astra.
+Design goals, system components, and data architecture for KalDB.
 
 ## Goals
-Astra is a cloud-native search and analytics engine for log, trace, and audit data. It is designed to be easy to operate,
+KalDB is a cloud-native search and analytics engine for log, trace, and audit data. It is designed to be easy to operate,
 cost-effective, and scale to petabytes of data.
 
 <tabs>
@@ -33,11 +33,11 @@ cost-effective, and scale to petabytes of data.
 </tabs>
 
 ## System overview
-Astra is a [Lucene](https://lucene.apache.org) based log search engine built using an architecture similar to the [Aggregator/Leaf/Tailer pattern](https://rockset.com/blog/aggregator-leaf-tailer-an-architecture-for-live-analytics-on-event-streams/).
+KalDB is a [Lucene](https://lucene.apache.org) based log search engine built using an architecture similar to the [Aggregator/Leaf/Tailer pattern](https://rockset.com/blog/aggregator-leaf-tailer-an-architecture-for-live-analytics-on-event-streams/).
 This approach allows us to separate the compute from durability and storage. The durability of
 non-indexed data is provided by Kafka, and the storage for indexed data is provided by S3.
 
-Since Astra indexers are stateless, we can dynamically scale indexer nodes during peak hours to guarantee real-time
+Since KalDB indexers are stateless, we can dynamically scale indexer nodes during peak hours to guarantee real-time
 ingestion of logs. This helps us tackle the peak ingestion, and prioritize ingesting fresh logs over older logs.
 
 
@@ -80,24 +80,24 @@ flowchart TD
 
 ## Twitter LogLens
 
-The Astra architecture largely follows an internal approach developed at Twitter around 2015 named 
+The KalDB architecture largely follows an internal approach developed at Twitter around 2015 named
 [LogLens](https://blog.x.com/engineering/en_us/a/2016/observability-at-twitter-technical-overview-part-ii). A few key 
-differences with Astra to this architecture revolve around using S3 instead of HDFS, and leveraging OpenSearch for the 
+differences with KalDB to this architecture revolve around using S3 instead of HDFS, and leveraging OpenSearch for the
 query engine. 
 
 ## OpenSearch Dashboards gateway model
 
-Grafana remains Astra's first-class UI integration. For OpenSearch Dashboards, Astra uses a
-gateway model instead of pointing Dashboards straight at `astra_query`.
+Grafana remains KalDB's first-class UI integration. For OpenSearch Dashboards, KalDB uses a
+gateway model instead of pointing Dashboards straight at `kaldb_query`.
 
 In that model:
 
 - OpenSearch Dashboards talks to a single OpenSearch-compatible gateway endpoint
-- the gateway routes Astra-backed user data APIs to Astra query nodes, including search, mapping,
+- the gateway routes KalDB-backed user data APIs to KalDB query nodes, including search, mapping,
   alias, and field-capabilities requests
 - the gateway routes Dashboards system-index and saved-object traffic to OpenSearch
 
-This keeps Astra as the backend for user log data while leaving Dashboards' own application state
+This keeps KalDB as the backend for user log data while leaving Dashboards' own application state
 in the storage model Dashboards expects.
 
 > "The LogLens service was designed around the following prioritizations [sic] — ease of onboarding, prioritizing availability of “live” logs over cost, prioritizing cost over availability for older logs, and the ability to operate the service reliably with limited developer investment."

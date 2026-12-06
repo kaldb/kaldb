@@ -23,6 +23,6 @@ capacity for 24 hours, and noticed only the latest 12 hours were available.
 
 This capacity can be seen by using the following Prometheus query:
 ```
-sum by (replicaset) (sum_over_time(replica_assign_available_capacity{astra_cluster_name="${cluster}",astra_component="manager"}[1m]) / count_over_time(replica_assign_available_capacity{astra_cluster_name="${cluster}",astra_component="manager"}[1m]))
+sum by (replicaset) (sum_over_time(replica_assign_available_capacity{kaldb_cluster_name="${cluster}",kaldb_component="manager"}[1m]) / count_over_time(replica_assign_available_capacity{kaldb_cluster_name="${cluster}",kaldb_component="manager"}[1m]))
 ```
 

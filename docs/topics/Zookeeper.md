@@ -1,6 +1,6 @@
 # Zookeeper
 
-Astra uses Zookeeper as a metadata store accessible by all components, with Apache Curator recipes wrapping all 
+KalDB uses Zookeeper as a metadata store accessible by all components, with Apache Curator recipes wrapping all
 major node operations.
 
 ## Recommended architecture
@@ -12,8 +12,8 @@ major node operations.
 
 ```mermaid
 flowchart TD
-  astra[Astra]
-  astra -- astra-zookeeper-observers.internal --> observers
+  kaldb[KalDB]
+  kaldb -- kaldb-zookeeper-observers.internal --> observers
   subgraph observers[observers]
     obs1[observer]
     obs2[observer]

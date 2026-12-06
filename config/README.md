@@ -1,15 +1,15 @@
 # Development setup
 
 ## Docker compose
-To bootstrap all required dependencies, execute in the root astra directory:
+To bootstrap all required dependencies, execute in the repository root:
 ```bash
-docker-compose up
+docker compose up
 ```
 
 ## Services
 * Zookeeper (port 2181)
 * Kafka (port 9092)
-* S3 (port 9090)
+* S3Mock (host port 19090)
 * Grafana (port 3000) 
     * http://localhost:3000/explore
 
@@ -17,5 +17,5 @@ docker-compose up
 
 Interactive kafka message producer:
 ```bash
-docker exec -it astra_kafka kafka-console-producer.sh --bootstrap-server kafka:9092 --topic test-topic
+docker exec -it dep_kafka kafka-console-producer.sh --bootstrap-server kafka:9092 --topic test-topic
 ```

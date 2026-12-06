@@ -2,7 +2,7 @@
 
 # Aggregations reference
 
-Astra supports a variety of search aggregations which fall into three primary categories: metric aggregations, 
+KalDB supports a variety of search aggregations which fall into three primary categories: metric aggregations,
 bucket aggregations, and pipeline aggregations.
 
 ## Metric aggregations

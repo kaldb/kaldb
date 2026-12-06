@@ -1,0 +1,342 @@
+package com.kaldb.logstore.opensearch;
+
+import static com.kaldb.testlib.TemporaryLogStoreAndSearcherExtension.search;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import brave.Tracing;
+import com.google.common.collect.ImmutableMap;
+import com.kaldb.logstore.LogMessage;
+import com.kaldb.logstore.search.SearchResult;
+import com.kaldb.metadata.schema.FieldType;
+import com.kaldb.metadata.schema.LuceneFieldDef;
+import com.kaldb.testlib.SpanUtil;
+import com.kaldb.testlib.TemporaryLogStoreAndSearcherExtension;
+import com.kaldb.util.QueryBuilderUtil;
+import java.io.IOException;
+import java.time.Instant;
+import java.util.Optional;
+import org.apache.lucene.search.BooleanQuery;
+import org.apache.lucene.search.IndexSearcher;
+import org.apache.lucene.search.IndexSortSortedNumericDocValuesRangeQuery;
+import org.apache.lucene.search.MatchAllDocsQuery;
+import org.apache.lucene.search.Query;
+import org.apache.lucene.util.BytesRef;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.opensearch.index.mapper.Uid;
+import org.opensearch.index.query.BoolQueryBuilder;
+import org.opensearch.index.query.MatchAllQueryBuilder;
+import org.opensearch.index.query.QueryStringQueryBuilder;
+import org.opensearch.index.query.RangeQueryBuilder;
+import org.opensearch.search.aggregations.AggregatorFactories;
+import org.opensearch.search.aggregations.InternalAggregations;
+import org.opensearch.search.aggregations.metrics.AvgAggregationBuilder;
+import org.opensearch.search.aggregations.metrics.InternalAvg;
+
+public class OpenSearchAdapterTest {
+  private static Tracing tracing;
+
+  @BeforeAll
+  public static void beforeAll() {
+    tracing = Tracing.newBuilder().build();
+  }
+
+  @AfterAll
+  public static void afterAll() {
+    if (tracing != null) {
+      tracing.close();
+      tracing = null;
+    }
+  }
+
+  @RegisterExtension
+  public TemporaryLogStoreAndSearcherExtension logStoreAndSearcherRule =
+      new TemporaryLogStoreAndSearcherExtension(false);
+
+  private final OpenSearchAdapter openSearchAdapter;
+
+  public OpenSearchAdapterTest() throws IOException {
+    ImmutableMap.Builder<String, LuceneFieldDef> fieldDefBuilder = ImmutableMap.builder();
+    fieldDefBuilder.put(
+        LogMessage.SystemField.ID.fieldName,
+        new LuceneFieldDef(
+            LogMessage.SystemField.ID.fieldName, FieldType.ID.name, false, true, true));
+    fieldDefBuilder.put(
+        LogMessage.SystemField.TIME_SINCE_EPOCH.fieldName,
+        new LuceneFieldDef(
+            LogMessage.SystemField.TIME_SINCE_EPOCH.fieldName,
+            FieldType.LONG.name,
+            false,
+            true,
+            true));
+    fieldDefBuilder.put(
+        LogMessage.ReservedField.SERVICE_NAME.fieldName,
+        new LuceneFieldDef(
+            LogMessage.ReservedField.SERVICE_NAME.fieldName,
+            FieldType.KEYWORD.name,
+            false,
+            true,
+            true));
+    openSearchAdapter = new OpenSearchAdapter(fieldDefBuilder.build());
+    // We need to reload the schema so that query optimizations take into account the schema
+    openSearchAdapter.reloadSchema();
+  }
+
+  @Test
+  public void testAggregationExecutionBuildsAggregationResult() throws IOException {
+    AvgAggregationBuilder avgAggregationBuilder = new AvgAggregationBuilder("foo");
+    avgAggregationBuilder.field(LogMessage.SystemField.TIME_SINCE_EPOCH.fieldName);
+    avgAggregationBuilder.missing("2");
+
+    AvgAggregationBuilder avgAggregationBuilder2 = new AvgAggregationBuilder("bar");
+    avgAggregationBuilder2.field(LogMessage.SystemField.TIME_SINCE_EPOCH.fieldName);
+    avgAggregationBuilder2.missing("2");
+
+    AggregatorFactories.Builder aggregatorFactoriesBuilder = new AggregatorFactories.Builder();
+    aggregatorFactoriesBuilder.addAggregator(avgAggregationBuilder);
+    aggregatorFactoriesBuilder.addAggregator(avgAggregationBuilder2);
+    OpenSearchAdapter.AggregationExecution aggregationExecution =
+        openSearchAdapter.createAggregationExecution(
+            aggregatorFactoriesBuilder,
+            logStoreAndSearcherRule
+                .logStore
+                .getKaldbSearcherManager()
+                .getLuceneSearcherManager()
+                .acquire(),
+            null);
+    InternalAggregations reduced = aggregationExecution.finish();
+    InternalAvg reducedAvg = (InternalAvg) reduced.get("foo");
+    InternalAvg reducedAvg2 = (InternalAvg) reduced.get("bar");
+
+    assertThat(reducedAvg.getName()).isEqualTo("foo");
+    assertThat(reducedAvg.getType()).isEqualTo("avg");
+    assertThat(reducedAvg.getValue()).isEqualTo(Double.valueOf("NaN"));
+    assertThat(reducedAvg2.getName()).isEqualTo("bar");
+    assertThat(reducedAvg2.getType()).isEqualTo("avg");
+    assertThat(reducedAvg2.getValue()).isEqualTo(Double.valueOf("NaN"));
+
+    // todo - we don't have access to the package local methods for extra asserts - use reflection?
+  }
+
+  @Test
+  public void shouldProduceQueryFromQueryBuilder() throws Exception {
+    BoolQueryBuilder boolQueryBuilder =
+        new BoolQueryBuilder().filter(new RangeQueryBuilder("_timesinceepoch").gte(1).lte(100));
+    IndexSearcher indexSearcher =
+        logStoreAndSearcherRule
+            .logStore
+            .getKaldbSearcherManager()
+            .getLuceneSearcherManager()
+            .acquire();
+
+    Query rangeQuery = openSearchAdapter.buildQuery(indexSearcher, "_all", boolQueryBuilder);
+    assertThat(rangeQuery).isNotNull();
+    assertThat(rangeQuery.toString()).isEqualTo("#_timesinceepoch:[1 TO 100]");
+  }
+
+  @Test
+  public void shouldScopeQueriesByDatasetUsingServiceName() throws Exception {
+    BoolQueryBuilder boolQueryBuilder =
+        new BoolQueryBuilder().filter(new RangeQueryBuilder("_timesinceepoch").gte(1).lte(100));
+    IndexSearcher indexSearcher =
+        logStoreAndSearcherRule
+            .logStore
+            .getKaldbSearcherManager()
+            .getLuceneSearcherManager()
+            .acquire();
+
+    Query scopedQuery = openSearchAdapter.buildQuery(indexSearcher, "test", boolQueryBuilder);
+
+    assertThat(scopedQuery.toString()).contains("service_name:test");
+    assertThat(scopedQuery.toString()).contains("_timesinceepoch:[1 TO 100]");
+  }
+
+  @Test
+  public void shouldNotScopeQueriesForWildcardDatasets() throws Exception {
+    BoolQueryBuilder boolQueryBuilder =
+        new BoolQueryBuilder().filter(new RangeQueryBuilder("_timesinceepoch").gte(1).lte(100));
+    IndexSearcher indexSearcher =
+        logStoreAndSearcherRule
+            .logStore
+            .getKaldbSearcherManager()
+            .getLuceneSearcherManager()
+            .acquire();
+
+    Query allDatasetQuery = openSearchAdapter.buildQuery(indexSearcher, "_all", boolQueryBuilder);
+    Query wildcardDatasetQuery = openSearchAdapter.buildQuery(indexSearcher, "*", boolQueryBuilder);
+
+    assertThat(allDatasetQuery.toString()).isEqualTo("#_timesinceepoch:[1 TO 100]");
+    assertThat(wildcardDatasetQuery.toString()).isEqualTo("#_timesinceepoch:[1 TO 100]");
+    assertThat(wildcardDatasetQuery.toString()).doesNotContain("service_name:");
+  }
+
+  @Test
+  public void shouldRejectCommaSeparatedDatasetSelectors() throws Exception {
+    IndexSearcher indexSearcher =
+        logStoreAndSearcherRule
+            .logStore
+            .getKaldbSearcherManager()
+            .getLuceneSearcherManager()
+            .acquire();
+
+    assertThatThrownBy(
+            () ->
+                openSearchAdapter.buildQuery(indexSearcher, "foo,bar", new MatchAllQueryBuilder()))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("Multi-index dataset selectors are not supported");
+  }
+
+  @Test
+  public void shouldRejectWildcardDatasetSelectors() throws Exception {
+    IndexSearcher indexSearcher =
+        logStoreAndSearcherRule
+            .logStore
+            .getKaldbSearcherManager()
+            .getLuceneSearcherManager()
+            .acquire();
+
+    assertThatThrownBy(
+            () -> openSearchAdapter.buildQuery(indexSearcher, "foo*", new MatchAllQueryBuilder()))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("Wildcard dataset selectors are not supported");
+  }
+
+  @Test
+  public void shouldFilterSearchResultsByDataset() throws Exception {
+    long baseMicros = Instant.now().toEpochMilli() * 1000;
+    logStoreAndSearcherRule.logStore.addMessage(
+        SpanUtil.makeSpan("trace-1", "id-1", "", baseMicros, 100, "foo-span", "foo", "INFO"));
+    logStoreAndSearcherRule.logStore.addMessage(
+        SpanUtil.makeSpan("trace-2", "id-2", "", baseMicros + 1, 100, "bar-span", "bar", "INFO"));
+    logStoreAndSearcherRule.logStore.commit();
+    logStoreAndSearcherRule.logStore.refresh();
+
+    SearchResult<LogMessage> searchResult =
+        search(logStoreAndSearcherRule.logSearcher, "foo", 10, null, null, null);
+
+    assertThat(searchResult.hits).hasSize(1);
+    assertThat(searchResult.hits.get(0).message().getIndex()).isEqualTo("foo");
+    assertThat(searchResult.hits.get(0).message().getSource())
+        .containsEntry(LogMessage.ReservedField.SERVICE_NAME.fieldName, "foo");
+  }
+
+  @Test
+  public void shouldParseIdFieldSearch() throws Exception {
+    String idField = "_id";
+    String idValue = "1";
+    IndexSearcher indexSearcher =
+        logStoreAndSearcherRule
+            .logStore
+            .getKaldbSearcherManager()
+            .getLuceneSearcherManager()
+            .acquire();
+    Query idQuery =
+        openSearchAdapter.buildQuery(
+            indexSearcher,
+            "_all",
+            new QueryStringQueryBuilder(String.format("%s:%s", idField, idValue)));
+    BytesRef queryStrBytes = new BytesRef(Uid.encodeId("1").bytes);
+    // idQuery.toString="#_id:([fe 1f])"
+    // queryStrBytes.toString="[fe 1f]"
+    assertThat(idQuery.toString()).contains(queryStrBytes.toString());
+  }
+
+  @Test
+  public void shouldExcludeDateFilterWhenNullTimestamps() throws Exception {
+    IndexSearcher indexSearcher =
+        logStoreAndSearcherRule
+            .logStore
+            .getKaldbSearcherManager()
+            .getLuceneSearcherManager()
+            .acquire();
+    Query nullBothTimestamps =
+        openSearchAdapter.buildQuery(
+            indexSearcher, "_all", QueryBuilderUtil.generateQueryBuilder("", null, null));
+    // null for both timestamps with no query string should be optimized into a matchall
+    assertThat(nullBothTimestamps).isInstanceOf(MatchAllDocsQuery.class);
+
+    Query nullStartTimestamp =
+        openSearchAdapter.buildQuery(
+            indexSearcher, "_all", QueryBuilderUtil.generateQueryBuilder("a", null, 100L));
+    assertThat(nullStartTimestamp).isInstanceOf(BooleanQuery.class);
+
+    Optional<IndexSortSortedNumericDocValuesRangeQuery> filterNullStartQuery =
+        ((BooleanQuery) nullStartTimestamp)
+            .clauses().stream()
+                .filter(
+                    booleanClause ->
+                        booleanClause.getQuery()
+                            instanceof IndexSortSortedNumericDocValuesRangeQuery)
+                .map(
+                    booleanClause ->
+                        (IndexSortSortedNumericDocValuesRangeQuery) booleanClause.getQuery())
+                .findFirst();
+    assertThat(filterNullStartQuery).isPresent();
+    // a null start and provided end should result in an optimized range query of min long to the
+    // end value
+    assertThat(filterNullStartQuery.get().toString()).contains(String.valueOf(Long.MIN_VALUE));
+    assertThat(filterNullStartQuery.get().toString()).contains(String.valueOf(100L));
+
+    Query nullEndTimestamp =
+        openSearchAdapter.buildQuery(
+            indexSearcher, "_all", QueryBuilderUtil.generateQueryBuilder("", 100L, null));
+    Optional<IndexSortSortedNumericDocValuesRangeQuery> filterNullEndQuery =
+        ((BooleanQuery) nullEndTimestamp)
+            .clauses().stream()
+                .filter(
+                    booleanClause ->
+                        booleanClause.getQuery()
+                            instanceof IndexSortSortedNumericDocValuesRangeQuery)
+                .map(
+                    booleanClause ->
+                        (IndexSortSortedNumericDocValuesRangeQuery) booleanClause.getQuery())
+                .findFirst();
+    assertThat(filterNullEndQuery).isPresent();
+    // a null end and provided start should result in an optimized range query of start value to max
+    // long
+    assertThat(filterNullEndQuery.get().toString()).contains(String.valueOf(100L));
+    assertThat(filterNullEndQuery.get().toString()).contains(String.valueOf(Long.MAX_VALUE));
+  }
+
+  @Test
+  public void shouldHandleFieldsStartingWithDot() throws IOException {
+    // Define a schema with a field name starting with a dot
+    ImmutableMap<String, LuceneFieldDef> chunkSchema =
+        ImmutableMap.of(".ipv4", new LuceneFieldDef(".ipv4", FieldType.IP.name, false, true, true));
+
+    // Create a new OpenSearchAdapter instance with this schema
+    OpenSearchAdapter adapter = new OpenSearchAdapter(chunkSchema);
+
+    // Run loadSchema and assert it passes (does not throw an exception)
+    try {
+      adapter.loadSchema(); // This should pass
+    } catch (RuntimeException e) {
+      // The test fails if the exception message contains "name cannot be empty string"
+      assertThat(e.getMessage()).doesNotContain("name cannot be empty string");
+      org.junit.jupiter.api.Assertions.fail("Unexpected exception thrown: " + e.getMessage());
+    }
+  }
+
+  @Test
+  public void shouldHandleFieldsWithDotInMiddle() throws IOException {
+    // Define a schema with a field name starting with a dot
+    ImmutableMap<String, LuceneFieldDef> chunkSchema =
+        ImmutableMap.of(
+            "something.ipv4",
+            new LuceneFieldDef("something.ipv4", FieldType.IP.name, false, true, true));
+
+    // Create a new OpenSearchAdapter instance with this schema
+    OpenSearchAdapter adapter = new OpenSearchAdapter(chunkSchema);
+
+    // Run loadSchema and assert it passes (does not throw an exception)
+    try {
+      adapter.loadSchema(); // This should pass
+    } catch (RuntimeException e) {
+      // The test fails if there is any exception
+      org.junit.jupiter.api.Assertions.fail("Unexpected exception thrown: " + e.getMessage());
+    }
+  }
+}

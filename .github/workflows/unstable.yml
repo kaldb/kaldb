@@ -6,7 +6,7 @@ name: Tag Default Branch Commits with Unstable
 on:
   push:
     branches:
-      - master
+      - kaldb-main
 
 jobs:
   build:

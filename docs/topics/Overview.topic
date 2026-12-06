@@ -3,21 +3,21 @@
         SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
-       title="Astra overview" id="Overview">
+       title="KalDB overview" id="Overview">
 
     <section-starting-page>
-        <title>Discover Astra</title>
+        <title>Discover KalDB</title>
         <description>
             KalDB is a cloud-native search and analytics engine for log, trace, and audit data
         </description>
 
         <spotlight>
-            <a href="Getting-started.md" type="start" summary="Get started ingesting and searching logs locally with Astra">Getting started</a>
-            <a href="Using-Astra.topic" type="search" summary="How to use Astra with Grafana, migration guides from OpenSearch/Elasticsearch">User guide</a>
+            <a href="Getting-started.md" type="start" summary="Get started ingesting and searching logs locally with KalDB">Getting started</a>
+            <a href="Using-KalDB.topic" type="search" summary="How to use KalDB with Grafana, migration guides from OpenSearch/Elasticsearch">User guide</a>
         </spotlight>
 
         <primary>
-            <title>Operating Astra</title>
+            <title>Operating KalDB</title>
             <a href="Config-options.md"/>
             <a href="Monitoring.md"/>
             <a href="Troubleshooting.md"/>

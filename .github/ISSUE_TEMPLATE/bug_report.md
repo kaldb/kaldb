@@ -26,7 +26,7 @@ If applicable, add screenshots to help explain your problem.
 
 #### Reproducible in:
 
-Astra version:
+KalDB version:
 
 JVM version:
 

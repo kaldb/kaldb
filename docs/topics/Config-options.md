@@ -1,10 +1,10 @@
 <show-structure for="chapter,procedure" depth="2"/>
 
 # Config file reference
-This is a reference of all available options that can be set in an Astra config file, and recommended values.
+This is a reference of all available options that can be set in a KalDB config file, and recommended values.
 
 ## nodeRoles
-Defines the mode to operate a node in. Astra ships as a single binary to simplify deployments, and this configuration 
+Defines the mode to operate a node in. KalDB ships as a single binary to simplify deployments, and this configuration
 is used to select which operating mode to run in.
 
 ```yaml
@@ -198,7 +198,7 @@ indexerConfig:
 Port used for application HTTP traffic.
 </def>
 <def title="serverAddress">
-Address at which this instance is accessible by other Astra components. Used for inter-node communication and is 
+Address at which this instance is accessible by other KalDB components. Used for inter-node communication and is
 registered to Zookeeper.
 </def>
 <def title="requestTimeoutMs">
@@ -215,7 +215,7 @@ indexerConfig:
     kafkaTopic: test-topic
     kafkaTopicPartition: 0
     kafkaBootStrapServers: localhost:9092
-    kafkaClientGroup: astra-test
+    kafkaClientGroup: kaldb-test
     enableKafkaAutoCommit: true
     kafkaAutoCommitInterval: 5000
     kafkaSessionTimeout: 30000
@@ -243,7 +243,7 @@ S3 configuration options common to indexer, recovery, cache, and manager nodes.
 
 <tip>
 
-S3 compatible APIs from vendors other than Amazon may work, but are not guaranteed. Astra uses the 
+S3 compatible APIs from vendors other than Amazon may work, but are not guaranteed. KalDB uses the
 [AWS CRT client](https://github.com/awslabs/aws-crt-java) for improved performance, but this library has less expected
 compatibility with other vendors.
 </tip>
@@ -293,7 +293,7 @@ are ignored and `BlobStore` adds one trailing `/` to non-empty prefixes, so `sha
 </def>
 </deflist>
 
-<tip>See also <a href="System-properties-reference.md#astra-s3crtblobfs-maxnativememorylimitbytes">astra.s3CrtBlobFs.maxNativeMemoryLimitBytes</a>
+<tip>See also <a href="System-properties-reference.md#kaldb-s3crtblobfs-maxnativememorylimitbytes">kaldb.s3CrtBlobFs.maxNativeMemoryLimitBytes</a>
 system properties config.</tip>
 
 ## tracingConfig
@@ -302,7 +302,7 @@ system properties config.</tip>
 tracingConfig:
   zipkinEndpoint: http://localhost:9411/api/v2/spans
   commonTags:
-    clusterName: astra-local
+    clusterName: kaldb-local
     env: localhost
   samplingRate: 0.01
 ```
@@ -319,7 +319,7 @@ collide.
 <tip>Recommended common tags: <code>clusterName</code>, <code>env</code></tip>
 
 ### samplingRate
-Rate at which to sample astra's traces. A value of `1.0` will send all traces, `0.01` will send 1% of traces, etc.
+Rate at which to sample KalDB's traces. A value of `1.0` will send all traces, `0.01` will send 1% of traces, etc.
 
 ## queryConfig
 
@@ -382,7 +382,7 @@ Host address for manager node, used for on-demand recovery requests.
 metadataStoreConfig:
   zookeeperConfig:
     zkConnectString: localhost:2181
-    zkPathPrefix: astra
+    zkPathPrefix: kaldb
     zkSessionTimeoutMs: 5000
     zkConnectionTimeoutMs: 500
     sleepBetweenRetriesMs: 100
@@ -397,9 +397,9 @@ Zookeeper connection string - list of servers to connect to or a common service 
 </def>
 <def title="zkPathPrefix">
 
-Common prefix to use for Astra data. Useful when using a common Zookeeper installation.
+Common prefix to use for KalDB data. Useful when using a common Zookeeper installation.
 
-<tip>A shared Zookeeper cluster is only recommended for very small Astra clusters.</tip>
+<tip>A shared Zookeeper cluster is only recommended for very small KalDB clusters.</tip>
 </def>
 <def title="zkSessionTimeoutMs">
 Zookeeper session timeout in milliseconds.
@@ -671,7 +671,7 @@ Cluster configuration options common to all node type.
 
 ```yaml
 clusterConfig:
-  clusterName: astra_local
+  clusterName: kaldb_local
   env: local
 ```
 
@@ -709,7 +709,7 @@ recoveryConfig:
     kafkaTopic: test-topic
     kafkaTopicPartition: 0
     kafkaBootStrapServers: localhost:9092
-    kafkaClientGroup: astra-test
+    kafkaClientGroup: kaldb-test
     enableKafkaAutoCommit: true
     kafkaAutoCommitInterval: 5000
     kafkaSessionTimeout: 30000
@@ -803,7 +803,7 @@ Fallback KalDB dataset for `POST /v1/traces` when the request has no `X-KalDB-Da
 OTLP export requests do not contain a standard KalDB dataset name. Routing uses the request header
 first, then this configuration value, then `otel_traces` when the config is omitted or blank.
 Surrounding whitespace is removed. Most users can provision `otel_traces` and leave this setting unset.
-The sample config exposes it as `ASTRA_PREPROCESSOR_OTLP_TRACE_DATASET_NAME`. For example, the
+The sample config exposes it as `KALDB_PREPROCESSOR_OTLP_TRACE_DATASET_NAME`. For example, the
 OpenTelemetry demo sets it to `otel-demo-traces` to match its provisioned trace dataset.
 
 The parser sets each span's routing `service_name` to the selected dataset key and preserves the

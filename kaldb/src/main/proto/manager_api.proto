@@ -1,0 +1,227 @@
+syntax = "proto3";
+import "metadata.proto";
+package kaldb.proto;
+option java_package = "com.kaldb.proto.manager_api";
+
+// ManagerApiService is the administration API for operating on dataset metadata and the associated partition assignments
+service ManagerApiService {
+  // CreateDataset initializes a new dataset in the metadata store with no initial allocated capacity
+  rpc CreateDatasetMetadata(CreateDatasetMetadataRequest) returns (DatasetMetadata) {}
+  // UpdateDataset updates an existing dataset with new metadata
+  rpc UpdateDatasetMetadata(UpdateDatasetMetadataRequest) returns (DatasetMetadata) {}
+  // GetDataset returns a single dataset metadata by name
+  rpc GetDatasetMetadata(GetDatasetMetadataRequest) returns (DatasetMetadata) {}
+  // ListDatasets returns all available datasets from the metadata store
+  rpc ListDatasetMetadata(ListDatasetMetadataRequest) returns (ListDatasetMetadataResponse) {}
+  // DeleteDataset deletes an existing dataset by name
+  rpc DeleteDatasetMetadata(DeleteDatasetMetadataRequest) returns (DatasetMetadata) {}
+
+  // UpdatePartitionAssignment allocates a new partition assignment for a dataset. If partition_ids
+  // are provided, it records that exact partition list as the current allocation. If partition_ids
+  // is empty, partitions are automatically assigned from the partition catalog.
+  rpc UpdatePartitionAssignment(UpdatePartitionAssignmentRequest) returns (UpdatePartitionAssignmentResponse) {}
+
+  rpc RestoreReplica(RestoreReplicaRequest) returns (RestoreReplicaResponse) {}
+  rpc RestoreReplicaIds(RestoreReplicaIdsRequest) returns (RestoreReplicaIdsResponse) {}
+
+  // Resets the partition offset data to allow using a newer offset for a partition ID
+  rpc ResetPartitionData(ResetPartitionDataRequest) returns (ResetPartitionDataResponse) {}
+
+  // Create Partition in partition map
+  rpc CreatePartition(CreatePartitionRequest) returns (PartitionMetadata) {}
+
+  // Delete Partition in partition map
+  rpc DeletePartition(DeletePartitionRequest) returns (DeletePartitionResponse) {}
+
+  // ListPartitionMetadata returns partitions used by KalDB along with usage metadata
+  rpc ListPartitionMetadata(ListPartitionRequest) returns (ListPartitionMetadataResponse) {}
+
+  // CreateFieldRedaction initializes a new field redaction with a name and time range window
+  rpc CreateFieldRedaction(CreateFieldRedactionRequest) returns (RedactedFieldMetadata) {}
+
+  // GetFieldRedaction returns a single field redaction by name
+  rpc GetFieldRedaction(GetFieldRedactionRequest) returns (RedactedFieldMetadata) {}
+
+  // DeleteFieldRedaction deletes an existing field redaction by name
+  rpc DeleteFieldRedaction(DeleteFieldRedactionRequest) returns (RedactedFieldMetadata) {}
+
+  // ListFieldRedactions lists all existing field redactions
+  rpc ListFieldRedactions(ListFieldRedactionsRequest) returns (ListFieldRedactionsResponse) {}
+}
+
+// CreateDatasetMetadataRequest represents a new dataset with uninitialized thoughput and partition assignments
+message CreateDatasetMetadataRequest {
+  // Name of the dataset, must be unique
+  string name = 1;
+  // Owner information, maybe be any string
+  string owner = 2;
+  // The service name pattern that the dataset is indexing
+  string service_name_pattern = 3;
+}
+
+// UpdateDatasetMetadataRequest represents a request to update an existing dataset
+message UpdateDatasetMetadataRequest {
+  // Unique name of the existing dataset
+  string name = 1;
+  // Owner information, maybe be any string
+  string owner = 2;
+  // The service name pattern that the dataset is indexing
+  string service_name_pattern = 3;
+}
+
+// GetDatasetMetadataRequest represents a request to fetch an existing dataset
+message GetDatasetMetadataRequest {
+  // Must be an exact string name match
+  string name = 1;
+}
+
+// DeleteDatasetMetadataRequest represents a request to delete an existing dataset
+message DeleteDatasetMetadataRequest {
+  // Must be an exact string name match
+  string name = 1;
+}
+
+// ListDatasetMetadataRequest represents a request to list all existing datasets
+message ListDatasetMetadataRequest {}
+
+// ListDatasetMetadataResponse represents the response when listing all available datasets
+message ListDatasetMetadataResponse {
+  // List of datasets, excluding partition assignments
+  repeated DatasetMetadata dataset_metadata = 1;
+}
+
+// UpdatePartitionAssignmentRequest represents a request to allocate a new set of partitions.
+message UpdatePartitionAssignmentRequest {
+  // Must be an exact string name match
+  string name = 1;
+  // Dataset throughput in bytes. Clients should always set this field. Zero is valid, negative
+  // values are rejected, and omitted proto3 fields are observed as 0 by the server.
+  int64 throughput_bytes = 2;
+  // Optional desired numeric partition IDs - if empty will be automatically assigned
+  repeated string partition_ids = 3;
+  // Optional required partitions to be exclusive for the tenant. If omitted, the existing dataset
+  // mode is preserved. New datasets default to shared partitions.
+  optional bool require_dedicated_partition = 4;
+}
+
+// UpdatePartitionAssignmentResponse represents the response after assigning a new set of partitions
+message UpdatePartitionAssignmentResponse {
+  // The assigned partition IDs
+  repeated string assigned_partition_ids = 1;
+}
+
+message RestoreReplicaRequest {
+  string service_name = 1;
+  int64 start_time_epoch_ms = 2;
+  int64 end_time_epoch_ms = 3;
+}
+
+message RestoreReplicaResponse {
+  string status = 1;
+}
+
+message RestoreReplicaIdsRequest {
+  repeated string ids_to_restore = 1;
+}
+
+message RestoreReplicaIdsResponse {
+  string status = 1;
+}
+
+message ResetPartitionDataRequest {
+  string partition_id = 1;
+  bool dry_run = 2;
+}
+
+message ResetPartitionDataResponse {
+  string status = 1;
+}
+
+message CreatePartitionRequest {
+  // Numeric-only partition identifier; non-numeric values are rejected.
+  string partition_id = 1;
+  // Maximum provisionable throughput for this partition, in bytes per second. Required and must
+  // be greater than 0.
+  int64 max_capacity = 2;
+}
+
+message DeletePartitionRequest {
+  // Numeric-only partition identifier; non-numeric values are rejected.
+  string partition_id = 1;
+}
+
+message DeletePartitionResponse {
+  // Human-readable success message returned after the partition is removed.
+  string status = 1;
+}
+
+message ListPartitionRequest {}
+
+message ListPartitionMetadataResponse {
+  // Calculated live capacity and occupancy state for each partition in the catalog.
+  repeated LivePartitionState partition_metadata = 1;
+}
+
+message LivePartitionState {
+  // Numeric-only partition identifier.
+  string partition_id = 1;
+  // Maximum provisionable throughput for this partition, in bytes per second.
+  int64 max_capacity = 2;
+  // Sum of the active datasets' per-partition throughput currently assigned to this partition, in
+  // bytes per second.
+  int64 provisioned_capacity = 3;
+
+  // Exactly one calculated occupancy state for this partition.
+  oneof occupancy {
+    // No dataset currently uses this partition.
+    EmptyPartitionOccupancy empty = 4;
+    // Multiple shared datasets currently use this partition.
+    SharedPartitionOccupancy shared = 5;
+    // Exactly one dataset exclusively uses this partition.
+    DedicatedPartitionOccupancy dedicated = 6;
+  }
+}
+
+message EmptyPartitionOccupancy {}
+
+message SharedPartitionOccupancy {
+  // Dataset names currently sharing this partition.
+  repeated string datasets = 1;
+}
+
+message DedicatedPartitionOccupancy {
+  // Dataset name that exclusively uses this partition.
+  string dataset = 1;
+}
+
+// CreateNewFieldRedactionRequest represents a request to create a new field redaction
+message CreateFieldRedactionRequest {
+  // name of the redaction rule
+  string name = 1;
+  // name of the field to be redacted
+  string field_name = 2;
+  // start time of the redaction window
+  int64 start_time_epoch_ms = 3;
+  // end time of the redaction window
+  int64 end_time_epoch_ms = 4;
+}
+
+// GetNewFieldRedactionRequest represents a request to fetch an existing field redaction
+message GetFieldRedactionRequest {
+  // name of the redaction rule
+  string name = 1;
+}
+
+// DeleteNewFieldRedactionRequest represents a request to delete an existing field redaction
+message DeleteFieldRedactionRequest {
+  // name of the redaction rule
+  string name = 1;
+}
+
+// ListFieldRedactionsRequest represents a request to list all existing field redactions
+message ListFieldRedactionsRequest {}
+
+// ListFieldRedactionsResponse represents the response when listing all existing field redactions
+message ListFieldRedactionsResponse {
+  repeated RedactedFieldMetadata redacted_fields = 1;
+}
