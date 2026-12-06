@@ -12,7 +12,7 @@ set -euo pipefail
 #
 # Environment:
 #   S3_MOCK_PORT  Host port for S3Mock. Defaults to 19090; container port remains 9090.
-#   ASTRA_QUICK_START_PARTITION_MAX_CAPACITY
+#   KALDB_QUICK_START_PARTITION_MAX_CAPACITY
 #                 Initial capacity when creating partition 0. Defaults to 1000000000.
 #                 Existing partition capacity is unchanged on reruns.
 #
@@ -30,7 +30,7 @@ set -euo pipefail
 CLEAN_BUILD=false
 readonly SCRIPT_IMAGE_LABEL_KEY="kaldb.quick_start.managed"
 readonly SCRIPT_IMAGE_LABEL_VALUE="true"
-readonly QUICK_START_PARTITION_MAX_CAPACITY="${ASTRA_QUICK_START_PARTITION_MAX_CAPACITY:-1000000000}"
+readonly QUICK_START_PARTITION_MAX_CAPACITY="${KALDB_QUICK_START_PARTITION_MAX_CAPACITY:-1000000000}"
 
 # ------------------------------------------------------------------------------
 # Helpers
@@ -80,7 +80,7 @@ for arg in "$@"; do
       echo ""
       echo "Environment:"
       echo "  S3_MOCK_PORT  Host port for S3Mock. Defaults to 19090; container port remains 9090."
-      echo "  ASTRA_QUICK_START_PARTITION_MAX_CAPACITY"
+      echo "  KALDB_QUICK_START_PARTITION_MAX_CAPACITY"
       echo "                Initial capacity when creating partition 0. Defaults to 1000000000."
       echo "                Existing partition capacity is unchanged on reruns."
       echo ""
@@ -133,11 +133,10 @@ if [ "$CLEAN_BUILD" = true ] || [ "$IMAGE_LABEL_VALUE" != "$SCRIPT_IMAGE_LABEL_V
   echo "🔨 Building KalDB Docker image..."
   docker build \
     -t kaldb/kaldb:local \
-    -t astra:latest \
     --label "$SCRIPT_IMAGE_LABEL_KEY=$SCRIPT_IMAGE_LABEL_VALUE" \
     .
   echo "🔨 Rebuilding Dashboards gateway image..."
-  docker compose build astra_dashboards_gateway
+  docker compose build kaldb_dashboards_gateway
 else
   echo "⚡ Using existing KalDB Docker image (run with --clean to rebuild)."
   echo "⚡ Using existing Dashboards gateway image (run with --clean to rebuild)."
@@ -171,14 +170,14 @@ docker exec dep_kafka kafka-topics.sh \
 echo "📚 Registering partition 0 in the Manager catalog..."
 PARTITION_RESPONSE=$(curl -sS -w $'\n%{http_code}' -XPOST \
   -H 'content-type: application/json; charset=utf-8; protocol=gRPC' \
-  'http://localhost:8083/slack.proto.astra.ManagerApiService/CreatePartition' \
+  'http://localhost:8083/kaldb.proto.ManagerApiService/CreatePartition' \
   -d "{\"partitionId\":\"0\",\"maxCapacity\":\"$QUICK_START_PARTITION_MAX_CAPACITY\"}")
 PARTITION_STATUS="${PARTITION_RESPONSE##*$'\n'}"
 case "$PARTITION_STATUS" in
   200) ;;
   409)
     echo "Partition 0 already exists; its existing capacity is unchanged."
-    echo "ASTRA_QUICK_START_PARTITION_MAX_CAPACITY applies only when creating partition 0."
+    echo "KALDB_QUICK_START_PARTITION_MAX_CAPACITY applies only when creating partition 0."
     ;;
   *)
     echo "❌ Partition registration failed: $PARTITION_RESPONSE" >&2
@@ -190,11 +189,11 @@ esac
 echo "🧩 Creating exact-match dataset metadata via Manager API..."
 if ! curl -fsS -XPOST \
   -H 'content-type: application/json; charset=utf-8; protocol=gRPC' \
-  'http://localhost:8083/slack.proto.astra.ManagerApiService/GetDatasetMetadata' \
+  'http://localhost:8083/kaldb.proto.ManagerApiService/GetDatasetMetadata' \
   -d '{"name":"test"}' >/dev/null 2>&1; then
   curl --fail-with-body -sS -XPOST \
     -H 'content-type: application/json; charset=utf-8; protocol=gRPC' \
-    'http://localhost:8083/slack.proto.astra.ManagerApiService/CreateDatasetMetadata' \
+    'http://localhost:8083/kaldb.proto.ManagerApiService/CreateDatasetMetadata' \
     -d '{
       "name": "test",
       "owner": "test@email.com",
@@ -206,7 +205,7 @@ fi
 echo "📦 Applying partition assignment via Manager API..."
 curl --fail-with-body -sS -XPOST \
   -H 'content-type: application/json; charset=utf-8; protocol=gRPC' \
-  'http://localhost:8083/slack.proto.astra.ManagerApiService/UpdatePartitionAssignment' \
+  'http://localhost:8083/kaldb.proto.ManagerApiService/UpdatePartitionAssignment' \
   -d '{
     "name": "test",
     "throughputBytes": "4000000",

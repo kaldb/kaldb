@@ -3,7 +3,8 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	proto "spangen/spangen/generated"
+
+	proto "github.com/kaldb/kaldb/tools/spangen/generated/tracepb"
 )
 
 // Interface for reporting a span

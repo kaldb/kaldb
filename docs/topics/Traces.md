@@ -117,45 +117,32 @@ In order to render traces using the [Zipkin compatible API](API-zipkin.md), the 
 
 ## Grafana trace visualization
 
-![Astra trace visualization in Grafana](../assets/images/astra_grafana_trace.png){border-effect="line" width="700" thumbnail="true"}
+The local Compose stack provisions a Zipkin datasource named **KalDB Trace** pointing at the
+query node on port `8081`.
 
-_Example trace from Astra, rendered in Grafana_
+1. Open Grafana Explore at `http://localhost:3000/explore`.
+2. Select **KalDB Trace** and the **TraceID** query type.
+3. Enter a known `trace_id` from an ingested span and run the query to display its waterfall.
 
-### Zipkin datasource configuration
-When using Grafana 10 you can directly connect a Zipkin datasource to your Astra installation.
+For another Grafana installation, create a Zipkin datasource named **KalDB Trace**. Set its URL
+to the KalDB query node, such as `http://kaldb-query:8081`, using an address reachable from the
+Grafana server. Save the datasource and open it in Explore. Trace discovery by service or span
+name is unavailable; use a known trace ID.
 
-![Grafana datasource configuration example](../assets/images/traces-datasource-config.png){border-effect="line" width="700" thumbnail="true"}
+### Data links from logs to traces
 
-<deflist type="medium">
-<def title="Required fields">
+To open a trace from a log result, edit the Elasticsearch datasource used to search the trace
+dataset and add a data link with these settings:
 
-**URL** - Astra address, accessible by Grafana
-</def>
-</deflist>
+| Setting | Value |
+| --- | --- |
+| Field | `trace_id` |
+| Query | `${__value.raw}` |
+| Internal link | Enabled |
+| Target datasource | **KalDB Trace** |
 
-### Astra data links
-
-To enable quick toggling between Trace logs visualizations and waterfall, add a data link to your Astra traces
-datasource that contains an internal link to the Astra zipkin datasource.
-
-![Astra datasource link](../assets/images/astra_datasource_link.png){border-effect="line" width="700" thumbnail="true"}
-
-<deflist type="medium">
-<def title="Field">
-<code>trace_id</code>
-</def>
-<def title="Query">
-<code>${__value.raw}</code>
-</def>
-<def title="Internal link">
-<code>true</code> 
-</def>
-</deflist>
-
-![Astra datasource link example](../assets/images/astra_datasource_link_demo.png){border-effect="line" width="700" thumbnail="true"}
-
-_Example data link from Astra to Zipkin datasource_
-
+Save the datasource, query the trace dataset in Explore, and expand a log row containing
+`trace_id`. Follow its data link to open that trace in the Zipkin datasource.
 
 <seealso>
        <category ref="related">

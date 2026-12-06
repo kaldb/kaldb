@@ -1,0 +1,13 @@
+.git
+.superpowers
+.aws
+.codex
+.agents
+.claude
+.venv
+.idea
+.env
+.env.*
+**/target
+**/__pycache__
+**/.DS_Store

@@ -1,0 +1,257 @@
+package com.kaldb.clusterManager;
+
+import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
+import static org.mockito.Mockito.spy;
+
+import brave.Tracing;
+import com.kaldb.metadata.cache.CacheNodeAssignment;
+import com.kaldb.metadata.cache.CacheNodeAssignmentStore;
+import com.kaldb.metadata.cache.CacheNodeMetadata;
+import com.kaldb.metadata.cache.CacheNodeMetadataStore;
+import com.kaldb.metadata.core.CuratorBuilder;
+import com.kaldb.metadata.search.SearchMetadata;
+import com.kaldb.metadata.search.SearchMetadataStore;
+import com.kaldb.metadata.snapshot.SnapshotMetadataStore;
+import com.kaldb.proto.config.KaldbConfigs;
+import com.kaldb.proto.metadata.Metadata;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.io.IOException;
+import org.apache.curator.test.TestingServer;
+import org.apache.curator.x.async.AsyncCuratorFramework;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+public class CacheNodeSearchabilityServiceTest {
+  private TestingServer testingServer;
+  private MeterRegistry meterRegistry;
+  private AsyncCuratorFramework curatorFramework;
+  private SearchMetadataStore searchMetadataStore;
+  private SnapshotMetadataStore snapshotMetadataStore;
+  private CacheNodeAssignmentStore cacheNodeAssignmentStore;
+  private KaldbConfigs.ManagerConfig managerConfig;
+  private CacheNodeMetadataStore cacheNodeMetadataStore;
+
+  @BeforeEach
+  public void setUp() throws Exception {
+    Tracing.newBuilder().build();
+    meterRegistry = new SimpleMeterRegistry();
+    testingServer = new TestingServer();
+
+    KaldbConfigs.MetadataStoreConfig metadataStoreConfig =
+        KaldbConfigs.MetadataStoreConfig.newBuilder()
+            .setMode(KaldbConfigs.MetadataStoreMode.ZOOKEEPER_EXCLUSIVE)
+            .setZookeeperConfig(
+                KaldbConfigs.ZookeeperConfig.newBuilder()
+                    .setZkConnectString(testingServer.getConnectString())
+                    .setZkPathPrefix("CacheNodeAssignmentServiceTest")
+                    .setZkSessionTimeoutMs(1000)
+                    .setZkConnectionTimeoutMs(1000)
+                    .setSleepBetweenRetriesMs(1000)
+                    .setZkCacheInitTimeoutMs(1000)
+                    .build())
+            .build();
+
+    KaldbConfigs.ManagerConfig.CacheNodeSearchabilityServiceConfig
+        cacheNodeSearchabilityServiceConfig =
+            KaldbConfigs.ManagerConfig.CacheNodeSearchabilityServiceConfig.newBuilder()
+                .setSchedulePeriodMins(1)
+                .build();
+
+    managerConfig =
+        KaldbConfigs.ManagerConfig.newBuilder()
+            .setEventAggregationSecs(2)
+            .setCacheNodeSearchabilityServiceConfig(cacheNodeSearchabilityServiceConfig)
+            .build();
+
+    curatorFramework =
+        CuratorBuilder.build(meterRegistry, metadataStoreConfig.getZookeeperConfig());
+    searchMetadataStore =
+        spy(new SearchMetadataStore(curatorFramework, metadataStoreConfig, meterRegistry, true));
+    cacheNodeMetadataStore =
+        spy(new CacheNodeMetadataStore(curatorFramework, metadataStoreConfig, meterRegistry));
+    cacheNodeAssignmentStore =
+        spy(new CacheNodeAssignmentStore(curatorFramework, metadataStoreConfig, meterRegistry));
+    snapshotMetadataStore =
+        spy(new SnapshotMetadataStore(curatorFramework, metadataStoreConfig, meterRegistry));
+  }
+
+  @AfterEach
+  public void tearDown() throws IOException {
+    meterRegistry.close();
+    testingServer.close();
+    snapshotMetadataStore.close();
+    curatorFramework.unwrap().close();
+  }
+
+  @Test
+  public void testCacheNodeSearchabilityServiceWithNoCacheNodes() throws Exception {
+    CacheNodeSearchabilityService cacheNodeSearchabilityService =
+        new CacheNodeSearchabilityService(
+            meterRegistry,
+            cacheNodeMetadataStore,
+            managerConfig,
+            cacheNodeAssignmentStore,
+            searchMetadataStore,
+            snapshotMetadataStore);
+    cacheNodeSearchabilityService.runOneIteration();
+  }
+
+  @Test
+  public void testCacheNodeSearchabilityServiceWithNoUnsearchableCacheNodes() throws Exception {
+    cacheNodeMetadataStore.createSync(
+        new CacheNodeMetadata("test-id", "testhostname", 1, "rep1", true));
+    CacheNodeSearchabilityService cacheNodeSearchabilityService =
+        new CacheNodeSearchabilityService(
+            meterRegistry,
+            cacheNodeMetadataStore,
+            managerConfig,
+            cacheNodeAssignmentStore,
+            searchMetadataStore,
+            snapshotMetadataStore);
+    cacheNodeSearchabilityService.runOneIteration();
+
+    CacheNodeMetadata cacheNodeMetadata = cacheNodeMetadataStore.getSync("test-id");
+    assertThat(cacheNodeMetadata.searchable).isTrue();
+  }
+
+  @Test
+  public void testCacheNodeSearchabilityServiceWithNoAssignments() throws Exception {
+    cacheNodeMetadataStore.createSync(
+        new CacheNodeMetadata("test-id", "testhostname", 1, "rep1", false));
+    CacheNodeSearchabilityService cacheNodeSearchabilityService =
+        new CacheNodeSearchabilityService(
+            meterRegistry,
+            cacheNodeMetadataStore,
+            managerConfig,
+            cacheNodeAssignmentStore,
+            searchMetadataStore,
+            snapshotMetadataStore);
+    cacheNodeSearchabilityService.runOneIteration();
+
+    CacheNodeMetadata cacheNodeMetadata = cacheNodeMetadataStore.getSync("test-id");
+    assertThat(cacheNodeMetadata.searchable).isFalse();
+  }
+
+  @Test
+  public void testCacheNodeSearchabilityServiceWithNoSearchMetadata() throws Exception {
+    cacheNodeMetadataStore.createSync(
+        new CacheNodeMetadata("test-id", "testhostname", 1, "rep1", false));
+    cacheNodeAssignmentStore.createSync(
+        new CacheNodeAssignment(
+            "assignment-id",
+            "test-id",
+            "snapshot-id",
+            "replica-id",
+            "rep1",
+            1,
+            Metadata.CacheNodeAssignment.CacheNodeAssignmentState.LIVE));
+    CacheNodeSearchabilityService cacheNodeSearchabilityService =
+        new CacheNodeSearchabilityService(
+            meterRegistry,
+            cacheNodeMetadataStore,
+            managerConfig,
+            cacheNodeAssignmentStore,
+            searchMetadataStore,
+            snapshotMetadataStore);
+    cacheNodeSearchabilityService.runOneIteration();
+
+    CacheNodeMetadata cacheNodeMetadata = cacheNodeMetadataStore.getSync("test-id");
+    assertThat(cacheNodeMetadata.searchable).isTrue();
+  }
+
+  @Test
+  public void testCacheNodeSearchabilityServiceWithSearchMetadata() throws Exception {
+    cacheNodeMetadataStore.createSync(
+        new CacheNodeMetadata("test-id", "testhostname", 1, "rep1", false));
+    cacheNodeAssignmentStore.createSync(
+        new CacheNodeAssignment(
+            "assignment-id",
+            "test-id",
+            "snapshot-id",
+            "replica-id",
+            "rep1",
+            1,
+            Metadata.CacheNodeAssignment.CacheNodeAssignmentState.LIVE));
+    searchMetadataStore.createSync(
+        new SearchMetadata("test-name", "snapshot-id", "test-url:testhostname", false));
+    CacheNodeSearchabilityService cacheNodeSearchabilityService =
+        new CacheNodeSearchabilityService(
+            meterRegistry,
+            cacheNodeMetadataStore,
+            managerConfig,
+            cacheNodeAssignmentStore,
+            searchMetadataStore,
+            snapshotMetadataStore);
+    cacheNodeSearchabilityService.runOneIteration();
+
+    CacheNodeMetadata cacheNodeMetadata = cacheNodeMetadataStore.getSync("test-id");
+    SearchMetadata searchMetadata = searchMetadataStore.getSync("test-name");
+    assertThat(cacheNodeMetadata.searchable).isTrue();
+    assertThat(searchMetadata.isSearchable()).isTrue();
+  }
+
+  @Test
+  public void testCacheNodeSearchabilityServiceWithSearchMetadataInLoadingState() throws Exception {
+    cacheNodeMetadataStore.createSync(
+        new CacheNodeMetadata("test-id", "testhostname", 1, "rep1", false));
+    cacheNodeAssignmentStore.createSync(
+        new CacheNodeAssignment(
+            "assignment-id",
+            "test-id",
+            "snapshot-id",
+            "replica-id",
+            "rep1",
+            1,
+            Metadata.CacheNodeAssignment.CacheNodeAssignmentState.LOADING));
+    searchMetadataStore.createSync(
+        new SearchMetadata("test-name", "snapshot-id", "test-url", false));
+    CacheNodeSearchabilityService cacheNodeSearchabilityService =
+        new CacheNodeSearchabilityService(
+            meterRegistry,
+            cacheNodeMetadataStore,
+            managerConfig,
+            cacheNodeAssignmentStore,
+            searchMetadataStore,
+            snapshotMetadataStore);
+    cacheNodeSearchabilityService.runOneIteration();
+
+    CacheNodeMetadata cacheNodeMetadata = cacheNodeMetadataStore.getSync("test-id");
+    SearchMetadata searchMetadata = searchMetadataStore.getSync("test-name");
+    assertThat(cacheNodeMetadata.searchable).isFalse();
+    assertThat(searchMetadata.isSearchable()).isFalse();
+  }
+
+  @Test
+  public void testCacheNodeSearchabilityServiceWithSearchMetadataInEvictingState()
+      throws Exception {
+    cacheNodeMetadataStore.createSync(
+        new CacheNodeMetadata("test-id", "testhostname", 1, "rep1", false));
+    cacheNodeAssignmentStore.createSync(
+        new CacheNodeAssignment(
+            "assignment-id",
+            "test-id",
+            "snapshot-id",
+            "replica-id",
+            "rep1",
+            1,
+            Metadata.CacheNodeAssignment.CacheNodeAssignmentState.EVICTING));
+    searchMetadataStore.createSync(
+        new SearchMetadata("test-name", "snapshot-id", "test-url", false));
+    CacheNodeSearchabilityService cacheNodeSearchabilityService =
+        new CacheNodeSearchabilityService(
+            meterRegistry,
+            cacheNodeMetadataStore,
+            managerConfig,
+            cacheNodeAssignmentStore,
+            searchMetadataStore,
+            snapshotMetadataStore);
+    cacheNodeSearchabilityService.runOneIteration();
+
+    CacheNodeMetadata cacheNodeMetadata = cacheNodeMetadataStore.getSync("test-id");
+    SearchMetadata searchMetadata = searchMetadataStore.getSync("test-name");
+    assertThat(cacheNodeMetadata.searchable).isFalse();
+    assertThat(searchMetadata.isSearchable()).isFalse();
+  }
+}

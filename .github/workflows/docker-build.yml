@@ -2,13 +2,13 @@ name: Build and Push Docker Image CI
 
 on:
   push:
-    branches: [ "airbnb-main" ]
+    branches: [ "kaldb-main" ]
   workflow_dispatch: # This allows manual triggering of the workflow on any branch
     inputs:
       branch:
         description: 'Branch to run the workflow on'
         required: true
-        default: 'airbnb-main'
+        default: 'kaldb-main'
 
 jobs:
 
@@ -29,23 +29,23 @@ jobs:
         username: ${{ secrets.DOCKER_USERNAME }}
         password: ${{ secrets.DOCKER_PASSWORD }}
 
-    - name: Build and push Docker image (for airbnb-main branch)
-      if: github.ref_name == 'airbnb-main'
+    - name: Build and push Docker image (for kaldb-main branch)
+      if: github.ref_name == 'kaldb-main'
       uses: docker/build-push-action@v5
       with:
         context: .
         file: ./Dockerfile
         push: true
         tags: |
-          airbnb/airtrace:latest
-          airbnb/airtrace:${{ github.sha }}
+          kaldb/kaldb:latest
+          kaldb/kaldb:${{ github.sha }}
 
-    - name: Build and push Docker image (for non airbnb-main branch)
-      if: github.ref_name != 'airbnb-main'
+    - name: Build and push Docker image (for non kaldb-main branch)
+      if: github.ref_name != 'kaldb-main'
       uses: docker/build-push-action@v5
       with:
         context: .
         file: ./Dockerfile
         push: true
         tags: |
-          airbnb/airtrace:${{ github.sha }}
+          kaldb/kaldb:${{ github.sha }}

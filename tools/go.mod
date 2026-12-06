@@ -1,4 +1,4 @@
-module spangen
+module github.com/kaldb/kaldb/tools
 
 go 1.19
 

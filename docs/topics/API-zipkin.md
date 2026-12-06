@@ -11,7 +11,7 @@ Definitions for Zipkin compatible API, queryable via the Grafana datasource inte
                         "id": "7c52ad9bb8f83565",
                         "name": "GET",
                         "remoteEndpoint": {
-                            "serviceName": "astraQuery" 
+                            "serviceName": "kaldbQuery"
                         },
                         "tags": {
                             "remote_endpoint_ipv4": "10.100.10.100",

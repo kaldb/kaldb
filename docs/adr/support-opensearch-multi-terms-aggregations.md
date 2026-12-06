@@ -38,7 +38,7 @@ OpenSearch-compatible response shape.
 
 ## Questions
 
-- Question: Should Astra support OpenSearch `multi_terms` as a first-class
+- Question: Should KalDB support OpenSearch `multi_terms` as a first-class
   aggregation?
   Answer: Yes. It is the standard OpenSearch shape for grouping by multiple
   fields and is required by common analytical query translations.
@@ -57,7 +57,7 @@ OpenSearch-compatible response shape.
   sub-aggregation metrics?
   Answer: Yes for the OpenSearch ordering forms needed by the compatibility
   workload. Ordering should be delegated to OpenSearch's aggregation
-  implementation rather than reimplemented in Astra.
+  implementation rather than reimplemented in KalDB.
 
 ## Public Interfaces
 
@@ -74,14 +74,14 @@ OpenSearch-compatible response shape.
 ### Summary
 
 Support OpenSearch `multi_terms` by wiring OpenSearch's native multi-terms
-aggregation implementation into Astra's aggregation parse, execution,
+aggregation implementation into KalDB's aggregation parse, execution,
 transport, distributed reduction, and response paths.
 
 The `multi_terms`-specific production change will be small because the
 generic aggregation path already accepts OpenSearch aggregation JSON, executes
 top-level aggregators through OpenSearch collectors, transports
 `InternalAggregations`, and reduces results with OpenSearch reduction APIs. In
-that state, `multi_terms` mainly needs registration in Astra's OpenSearch
+that state, `multi_terms` mainly needs registration in KalDB's OpenSearch
 adapter and serialization registry.
 
 ### Detailed Design
@@ -93,29 +93,29 @@ following:
 - Execute `multi_terms` through the same local Lucene aggregation collector path
   used by other bucket aggregations.
 - Reduce distributed multi-terms results using OpenSearch's internal reduction
-  APIs rather than hand-merging buckets in Astra code.
+  APIs rather than hand-merging buckets in KalDB code.
 - Preserve sub-aggregation results and ordering during distributed reduction.
 - Return the final OpenSearch-compatible JSON response without introducing an
-  Astra-specific wrapper or key format.
+  KalDB-specific wrapper or key format.
 
 The `multi_terms`-specific implementation should:
 
 - Register the multi-terms values-source implementation in
   `OpenSearchAdapter` so the aggregator can be built for supported field types.
 - Register `InternalMultiTerms` in `OpenSearchInternalAggregation` so results
-  can cross Astra's internal transport boundary.
+  can cross KalDB's internal transport boundary.
 
 We considered also registering `MultiTermsAggregationBuilder` as an
 `AggregationBuilder` named writeable in `OpenSearchInternalAggregation`. That
-would be required if Astra serialized aggregation request builders across its
-internal binary transport. In the current request path, however, Astra keeps the
+would be required if KalDB serialized aggregation request builders across its
+internal binary transport. In the current request path, however, KalDB keeps the
 aggregation request as JSON and parses it through OpenSearch's XContent registry
 on the node that executes the search. Only the resulting `InternalAggregations`
 are serialized after local execution. Because of that, `InternalMultiTerms`
 needs a named-writeable registration for result transport, but
 `MultiTermsAggregationBuilder` does not.
 
-The implementation should support the field types Astra already exposes for
+The implementation should support the field types KalDB already exposes for
 sorting and aggregations, including keyword/string, integer/long, floating
 point, boolean, and date-compatible fields where OpenSearch's multi-terms
 implementation supports them.
@@ -150,7 +150,7 @@ aggregation error.
   ingest/storage cost, and requires users to know all compound dimensions
   before data is written.
 
-- Implement compound bucket merging directly in Astra.
+- Implement compound bucket merging directly in KalDB.
   Rejected because OpenSearch already provides the parser, collector, bucket
   representation, ordering, sub-aggregation, serialization, and reduction
   behavior. Reimplementing that behavior would increase compatibility risk.
@@ -159,7 +159,7 @@ aggregation error.
 
 Benefits:
 
-- Astra can answer OpenSearch-compatible multi-dimensional grouping queries.
+- KalDB can answer OpenSearch-compatible multi-dimensional grouping queries.
 - Clients can use standard OpenSearch `multi_terms` request and response shapes.
 - ClickBench-style grouped analytics queries map more directly to KalDB.
 - Distributed reduction remains aligned with OpenSearch semantics.

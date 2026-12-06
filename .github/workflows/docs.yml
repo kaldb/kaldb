@@ -3,15 +3,15 @@ name: Build documentation
 on:
   push:
     branches:
-      - master
+      - kaldb-main
 
 permissions:
   id-token: write
   pages: write
 
 env:
-  INSTANCE: docs/astra
-  ARTIFACT: webHelpASTRA2-all.zip
+  INSTANCE: docs/kaldb
+  ARTIFACT: webHelpKALDB2-all.zip
   DOCKER_VERSION: 241.15989
 
 jobs:

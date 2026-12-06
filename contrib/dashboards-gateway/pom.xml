@@ -4,8 +4,8 @@
   <modelVersion>4.0.0</modelVersion>
 
   <parent>
-    <groupId>com.slack.astra</groupId>
-    <artifactId>astra-parent</artifactId>
+    <groupId>com.kaldb</groupId>
+    <artifactId>kaldb-parent</artifactId>
     <version>0.1-SNAPSHOT</version>
     <relativePath>../../pom.xml</relativePath>
   </parent>
@@ -13,8 +13,8 @@
   <artifactId>tools-dashboards-gateway</artifactId>
   <packaging>jar</packaging>
 
-  <name>Astra Tools - Dashboards Gateway</name>
-  <description>OpenSearch Dashboards gateway for Astra-backed user search with OpenSearch saved objects.</description>
+  <name>KalDB Tools - Dashboards Gateway</name>
+  <description>OpenSearch Dashboards gateway for KalDB-backed user search with OpenSearch saved objects.</description>
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -126,7 +126,7 @@
               <transformers>
                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                   <manifestEntries>
-                    <Main-Class>com.slack.astra.contrib.dashboardsgateway.DashboardsGatewayMain</Main-Class>
+                    <Main-Class>com.kaldb.contrib.dashboardsgateway.DashboardsGatewayMain</Main-Class>
                     <Multi-Release>true</Multi-Release>
                   </manifestEntries>
                 </transformer>

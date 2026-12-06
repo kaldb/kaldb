@@ -1,8 +1,9 @@
 package main
 
 import (
-	proto "spangen/spangen/generated"
 	"testing"
+
+	proto "github.com/kaldb/kaldb/tools/spangen/generated/tracepb"
 )
 
 func Test_noopReporter_Report(t *testing.T) {

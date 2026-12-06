@@ -1,4 +1,4 @@
-// A tool to send spans to murron-agent.
+// A tool to generate KalDB trace spans.
 package main
 
 import (
@@ -7,10 +7,12 @@ import (
 	"fmt"
 	math_rand "math/rand"
 	"os"
-	proto "spangen/spangen/generated"
 	"strconv"
 	"strings"
 	"time"
+
+	schema "github.com/kaldb/kaldb/tools/spangen/generated/schemapb"
+	proto "github.com/kaldb/kaldb/tools/spangen/generated/tracepb"
 )
 
 // Trace helpers
@@ -43,32 +45,33 @@ func reporterHelp() string {
 }
 
 func StringKV(key, val string) *proto.KeyValue {
-	return makeKV(key, val, proto.ValueType_STRING)
+	return makeKV(key, val, schema.SchemaFieldType_KEYWORD)
 }
 func BinaryKV(key string, val []byte) *proto.KeyValue {
-	return makeKV(key, val, proto.ValueType_BINARY)
+	return makeKV(key, val, schema.SchemaFieldType_BINARY)
 }
 func BoolKV(key string, val bool) *proto.KeyValue {
-	return makeKV(key, val, proto.ValueType_BOOL)
+	return makeKV(key, val, schema.SchemaFieldType_BOOLEAN)
 }
 func Float64KV(key string, val float64) *proto.KeyValue {
-	return makeKV(key, val, proto.ValueType_FLOAT64)
+	return makeKV(key, val, schema.SchemaFieldType_DOUBLE)
 }
 func Int64KV(key string, val int64) *proto.KeyValue {
-	return makeKV(key, val, proto.ValueType_INT64)
+	return makeKV(key, val, schema.SchemaFieldType_LONG)
 }
-func makeKV(key string, val interface{}, vtype proto.ValueType) *proto.KeyValue {
-	kv := &proto.KeyValue{Key: key, VType: vtype}
+func makeKV(key string, val interface{}, vtype schema.SchemaFieldType) *proto.KeyValue {
+	kv := &proto.KeyValue{Key: key, FieldType: vtype, IndexSignal: proto.IndexSignal_DYNAMIC_INDEX}
 	switch vtype {
-	case proto.ValueType_STRING:
+	case schema.SchemaFieldType_KEYWORD:
 		kv.VStr = val.(string)
-	case proto.ValueType_BINARY:
+	case schema.SchemaFieldType_BINARY:
 		kv.VBinary = val.([]byte)
-	case proto.ValueType_BOOL:
+		kv.IndexSignal = proto.IndexSignal_DO_NOT_INDEX
+	case schema.SchemaFieldType_BOOLEAN:
 		kv.VBool = val.(bool)
-	case proto.ValueType_FLOAT64:
+	case schema.SchemaFieldType_DOUBLE:
 		kv.VFloat64 = val.(float64)
-	case proto.ValueType_INT64:
+	case schema.SchemaFieldType_LONG:
 		kv.VInt64 = val.(int64)
 	}
 	return kv

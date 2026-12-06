@@ -21,7 +21,7 @@ paths:
                     type: object
                     properties:
                       distribution:
-                        description: "'astra'"
+                        description: "'kaldb'"
                         type: string
                       number:
                         description: "Release version of cluster"
@@ -33,7 +33,7 @@ paths:
     post:
       summary: Bulk search
       description: | 
-        Primary search API for the Astra cluster. Supports multiple queries in a single request by adding additional 
+        Primary search API for the KalDB cluster. Supports multiple queries in a single request by adding additional
         header and body pairs.
       requestBody:
         description: Bulk search

@@ -6,7 +6,7 @@ Recommended dashboard and alert policies to ensure stable cluster performance.
 Not enough rollovers are occurring (chunks being created). See [No/low indexer rollovers](Troubleshooting.md#no-low-indexer-rollovers).
 
 ```
-sum by(astra_cluster_name) (increase(rollovers_completed_total{pod=~"astra.*",astra_component="index",astra_cluster_name="traces"}[90m]))
+sum by(kaldb_cluster_name) (increase(rollovers_completed_total{pod=~"kaldb.*",kaldb_component="index",kaldb_cluster_name="traces"}[90m]))
 ```
 
 ### Indexer rollover failure alert
@@ -14,7 +14,7 @@ Rollovers are failing to successfully complete. The most likely cause for this w
 or potentially the inability to persist the metadata to Zookeeper.
 
 ```
-sum by(astra_cluster_name) (increase(rollovers_failed_total{pod=~"astra.+traces.+",astra_component="index"}[5m]))
+sum by(kaldb_cluster_name) (increase(rollovers_failed_total{pod=~"kaldb.+traces.+",kaldb_component="index"}[5m]))
 ```
 
 ### Replica assignment capacity
@@ -23,11 +23,11 @@ capacity. To resolve this add additional cache capacity per instructions in [Add
 reduce configured retention. Until this is resolved, results will be incomplete for queries.
 
 ```
-sum by (replicaset) (sum_over_time(replica_assign_available_capacity{astra_cluster_name="traces",astra_component="manager"}[1m]) / count_over_time(replica_assign_available_capacity{astra_cluster_name="traces",astra_component="manager"}[1m]))
+sum by (replicaset) (sum_over_time(replica_assign_available_capacity{kaldb_cluster_name="traces",kaldb_component="manager"}[1m]) / count_over_time(replica_assign_available_capacity{kaldb_cluster_name="traces",kaldb_component="manager"}[1m]))
 ```
 
 ### Results visible to query
-The amount of results being returned by Astra when querying for the last five minutes is below the alerting threshold.
+The amount of results being returned by KalDB when querying for the last five minutes is below the alerting threshold.
 The first step should be to identify if this is just affecting recent results, or all results. If no results are
 available for query, regardless of timeframe, this indicates that the query nodes may be experiencing an issue,
 or Zookeeper may be having an issue.
@@ -40,5 +40,5 @@ This indicates that too many pending recovery tasks exists in the queue, see
 would be the quickest way to resolve this, followed by understanding what caused the unexpected increase in tasks.
 
 ```
-sum by (astra_cluster_name)(cached_recovery_tasks_size{pod=~"astra.+traces.+"})
+sum by (kaldb_cluster_name)(cached_recovery_tasks_size{pod=~"kaldb.+traces.+"})
 ```

@@ -6,20 +6,20 @@ How to query KalDB, the supported syntax, and using Grafana to search logs.
 
 ## Query syntax
 
-Astra supports the Lucene query syntax, and a full reference can be found in the 
+KalDB supports the Lucene query syntax, and a full reference can be found in the
 [org.apache.lucene.queryparser.classic Lucene Javadocs](https://javadoc.io/doc/org.apache.lucene/lucene-queryparser/latest/org/apache/lucene/queryparser/classic/package-summary.html).
 A list of common examples can also be found below. 
 
 ### Fields
 
 <code-block>
-service:astraQuery
+service:kaldbQuery
 </code-block>
 
 ### Wildcard
 
 <code-block>
-service: astra*
+service: kaldb*
 </code-block>
 
 ### Range
@@ -34,18 +34,18 @@ http_code:[400 to 599]
 #### AND
 
 <code-block>
-http_code:404 AND service:astraQuery
+http_code:404 AND service:kaldbQuery
 </code-block>
 
 #### OR
 
 <code-block>
-service:astraQuery OR service:astraIndex
+service:kaldbQuery OR service:kaldbIndex
 </code-block>
 
 #### NOT
 <code-block>
-http_code: 404 AND NOT service:astraQuery
+http_code: 404 AND NOT service:kaldbQuery
 </code-block>
 
 ### Exists
@@ -56,7 +56,7 @@ _exists_:http_code
 
 ## Full-text search
 
-Astra enables full-text search via the [indexerConfig.luceneConfig.enableFullTextSearch](Config-options.md#luceneconfig)
+KalDB enables full-text search via the [indexerConfig.luceneConfig.enableFullTextSearch](Config-options.md#luceneconfig)
 config option. Enabling this parameter will additionally index all content to an `_all` field, which then is set as the 
 default query field when none are specified in the query.
 
@@ -64,7 +64,7 @@ default query field when none are specified in the query.
 
 ## Regex support
 
-Astra does not currently support regex (_regexp_) style queries. 
+KalDB does not currently support regex (_regexp_) style queries.
 
 ## Grafana integration
 

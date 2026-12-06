@@ -49,7 +49,7 @@ python3 -m venv .venv
 
 ## Find An Exact Dataset Name To Use
 
-This branch is documented as exact-match only for Dashboards data-view creation. Use a real Astra
+This branch is documented as exact-match only for Dashboards data-view creation. Use a real KalDB
 dataset name, not a wildcard pattern.
 
 To list the currently provisioned dataset names:
@@ -57,7 +57,7 @@ To list the currently provisioned dataset names:
 ```bash
 curl -sS -XPOST \
   -H 'content-type: application/json; charset=utf-8; protocol=gRPC' \
-  http://localhost:8083/slack.proto.astra.ManagerApiService/ListDatasetMetadata \
+  http://localhost:8083/kaldb.proto.ManagerApiService/ListDatasetMetadata \
   -d '{}' \
   | jq -r '.datasetMetadata[].name'
 ```
@@ -91,7 +91,7 @@ Notes:
 
 - the script defaults to a visible Chrome window; add `--headless` only if you want a CI-style run
 - it only supports exact names, not wildcard patterns
-- it expects the exact Astra dataset/index name to already exist
+- it expects the exact KalDB dataset/index name to already exist
 - if Selenium cannot start Chrome automatically, pass `--chrome-binary` and `--chromedriver`
 
 Useful variants:
@@ -144,7 +144,7 @@ If you want a clean rebuild first:
 
 What that script does:
 
-1. ensures the exact-match `test` and `ui-test` Astra datasets exist
+1. ensures the exact-match `test` and `ui-test` KalDB datasets exist
 2. ingests the committed smoke fixture
 3. verifies the Dashboards gateway returns only `test` hits for `POST /test/_search`
 4. recreates the `test` Dashboards data view through the UI

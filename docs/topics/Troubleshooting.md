@@ -50,7 +50,7 @@ either not receiving messages from the preprocessor, or that uploads are failing
 ## Cache
 ### Native memory allocation (mmap) failed
 
-This happens when a sufficiently large amount of cache slots are configured on a cache node. By default the linux kernel is configured with a limit of `65536` for the `vm.max_map_count`. Each cache slot on Astra can consume several hundred mmap entries, which will eventually cause the JVM to crash with an error similar to the following:
+This happens when a sufficiently large amount of cache slots are configured on a cache node. By default the linux kernel is configured with a limit of `65536` for the `vm.max_map_count`. Each cache slot on KalDB can consume several hundred mmap entries, which will eventually cause the JVM to crash with an error similar to the following:
 
 ```yaml
 # There is insufficient memory for the Java Runtime Environment to continue.
@@ -65,9 +65,9 @@ To observe the current mmap limit:
 ```bash
 sysctl vm.max_map_count
 ```
-To monitor the currently consumed process mmap count, substitute the PID of the Astra JVM into `[PROVIDE_ASTRA_JAVA_PID_HERE]`. This will print the current consumed value every 5 seconds, along with the current timestamp.
+To monitor the currently consumed process mmap count, substitute the PID of the KalDB JVM into `[PROVIDE_KALDB_JAVA_PID_HERE]`. This will print the current consumed value every 5 seconds, along with the current timestamp.
 ```bash
-while true; do cat /proc/[PROVIDE_ASTRA_JAVA_PID_HERE]/maps | wc -l; date; sleep 5; done
+while true; do cat /proc/[PROVIDE_KALDB_JAVA_PID_HERE]/maps | wc -l; date; sleep 5; done
 ```
 
 ### Chunk assignment or evictions failed

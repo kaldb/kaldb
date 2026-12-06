@@ -182,7 +182,7 @@ def run_gateway_command(
     ]
     if body is not None:
         command.extend(["-H", "Content-Type: application/json"])
-    command.append(f"http://astra_dashboards_gateway:9200{path}")
+    command.append(f"http://kaldb_dashboards_gateway:9200{path}")
     if body is not None:
         command.extend(["--data-binary", "@-"])
 
@@ -242,7 +242,7 @@ def manager_headers() -> dict[str, str]:
 
 def list_dataset_metadata(manager_url: str) -> list[dict[str, object]]:
     status, payload = http_json(
-        f"{manager_url}/slack.proto.astra.ManagerApiService/ListDatasetMetadata",
+        f"{manager_url}/kaldb.proto.ManagerApiService/ListDatasetMetadata",
         method="POST",
         headers=manager_headers(),
         body=b"{}",
@@ -280,7 +280,7 @@ def create_dataset_metadata(manager_url: str, name: str, owner: str) -> None:
         {"name": name, "owner": owner, "serviceNamePattern": name}
     ).encode("utf-8")
     status, _ = http_request(
-        f"{manager_url}/slack.proto.astra.ManagerApiService/CreateDatasetMetadata",
+        f"{manager_url}/kaldb.proto.ManagerApiService/CreateDatasetMetadata",
         method="POST",
         headers=manager_headers(),
         body=payload,
@@ -300,7 +300,7 @@ def update_partition_assignment(
         }
     ).encode("utf-8")
     status, _ = http_request(
-        f"{manager_url}/slack.proto.astra.ManagerApiService/UpdatePartitionAssignment",
+        f"{manager_url}/kaldb.proto.ManagerApiService/UpdatePartitionAssignment",
         method="POST",
         headers=manager_headers(),
         body=payload,
@@ -568,7 +568,7 @@ def create_dashboard_saved_objects(
 
     dashboard_payload = {
         "attributes": {
-            "title": "Astra UI E2E Smoke",
+            "title": "KalDB UI E2E Smoke",
             "description": "",
             "hits": 0,
             "optionsJSON": json.dumps(
@@ -663,7 +663,7 @@ def assert_dashboard_ui(driver: object, dashboards_url: str, dashboard_id: str, 
     by = import_selenium()["By"]
     driver.get(f"{dashboards_url}/app/dashboards#/view/{dashboard_id}")
     wait.until(  # type: ignore[attr-defined]
-        lambda d: "Astra UI E2E Smoke" in d.find_element(by.TAG_NAME, "body").text
+        lambda d: "KalDB UI E2E Smoke" in d.find_element(by.TAG_NAME, "body").text
         and "Count by level (ui e2e)" in d.find_element(by.TAG_NAME, "body").text
         and "Avg duration by host (ui e2e)" in d.find_element(by.TAG_NAME, "body").text
         and "INFO" in d.find_element(by.TAG_NAME, "body").text

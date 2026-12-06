@@ -21,7 +21,7 @@ The probe is designed around the production monitoring requirement:
 - the probe should run in the same deployed KalDB artifact instead of requiring
   a separate standalone jar
 
-The result is a dedicated runtime probe packaged in `astra.jar` and deployed by
+The result is a dedicated runtime probe packaged in `kaldb.jar` and deployed by
 the Helm chart as its own Kubernetes Deployment.
 
 ## Data Model

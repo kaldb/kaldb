@@ -2,10 +2,65 @@ package main
 
 import (
 	"flag"
-	"github.com/stretchr/testify/assert"
-	proto "spangen/spangen/generated"
 	"testing"
+
+	schema "github.com/kaldb/kaldb/tools/spangen/generated/schemapb"
+	proto "github.com/kaldb/kaldb/tools/spangen/generated/tracepb"
+	"github.com/stretchr/testify/assert"
+	"google.golang.org/protobuf/encoding/protowire"
+	protobuf "google.golang.org/protobuf/proto"
 )
+
+func TestGeneratedTagsUseCurrentIngestWireSchema(t *testing.T) {
+	for _, tt := range []struct {
+		name        string
+		tag         *proto.KeyValue
+		fieldType   uint64
+		indexSignal uint64
+	}{
+		{"string", StringKV("key", "value"), 0, 2},
+		{"binary", BinaryKV("key", []byte{1, 2}), 13, 3},
+		{"bool", BoolKV("key", true), 4, 2},
+		{"double", Float64KV("key", 2.5), 5, 2},
+		{"long", Int64KV("key", 42), 9, 2},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			wire, err := protobuf.Marshal(tt.tag)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var fieldType, indexSignal uint64
+			for len(wire) > 0 {
+				number, kind, n := protowire.ConsumeTag(wire)
+				if n < 0 {
+					t.Fatal(protowire.ParseError(n))
+				}
+				wire = wire[n:]
+				if number == 10 || number == 100 {
+					if kind != protowire.VarintType {
+						t.Fatalf("field %d must be varint", number)
+					}
+					value, n := protowire.ConsumeVarint(wire)
+					if n < 0 {
+						t.Fatal(protowire.ParseError(n))
+					}
+					if number == 10 {
+						fieldType = value
+					} else {
+						indexSignal = value
+					}
+				}
+				n = protowire.ConsumeFieldValue(number, kind, wire)
+				if n < 0 {
+					t.Fatal(protowire.ParseError(n))
+				}
+				wire = wire[n:]
+			}
+			assert.Equal(t, tt.fieldType, fieldType, "canonical SchemaFieldType field 10")
+			assert.Equal(t, tt.indexSignal, indexSignal, "canonical indexing signal field 100")
+		})
+	}
+}
 
 type tagValueTest struct {
 	argString        string  // cmd arg
@@ -17,7 +72,7 @@ type tagValueTest struct {
 	expectedVStr     string  // result tag string value (if no error)
 }
 
-func runTagValueTests(t *testing.T, setter flag.Value, expectedVType proto.ValueType, tests []*tagValueTest) {
+func runTagValueTests(t *testing.T, setter flag.Value, expectedVType schema.SchemaFieldType, tests []*tagValueTest) {
 	assert := assert.New(t)
 
 	// tests that should always pass
@@ -53,7 +108,7 @@ func runTagValueTests(t *testing.T, setter flag.Value, expectedVType proto.Value
 				// should have 1 tag in the rawSpan
 				if assert.Equal(1, len(rawSpan.tags), "len(rawSpan.tags)") {
 					tag := rawSpan.tags[0]
-					assert.Equal(expectedVType, tag.VType, "tag.VType")
+					assert.Equal(expectedVType, tag.FieldType, "tag.FieldType")
 					assert.Equal(test.expectedKey, tag.Key, "tag.Key")
 					assert.Equal(test.expectedVBool, tag.VBool, "tag.VBool")
 					assert.Equal(test.expectedVFloat64, tag.VFloat64, "tag.VFloat64")
@@ -73,7 +128,7 @@ func TestBoolTagValue(t *testing.T) {
 		{argString: "test-key:True", expectedKey: "test-key", expectedVBool: true},
 		{argString: "test-key:False", expectedKey: "test-key", expectedVBool: false},
 	}
-	runTagValueTests(t, new(boolTagValue), proto.ValueType_BOOL, tests)
+	runTagValueTests(t, new(boolTagValue), schema.SchemaFieldType_BOOLEAN, tests)
 }
 
 func TestFloatTagValue(t *testing.T) {
@@ -83,7 +138,7 @@ func TestFloatTagValue(t *testing.T) {
 		{argString: "test-key:2.718", expectedKey: "test-key", expectedVFloat64: 2.718},
 		{argString: "test-key:-2.718", expectedKey: "test-key", expectedVFloat64: -2.718},
 	}
-	runTagValueTests(t, new(floatTagValue), proto.ValueType_FLOAT64, tests)
+	runTagValueTests(t, new(floatTagValue), schema.SchemaFieldType_DOUBLE, tests)
 }
 
 func TestIntTagValue(t *testing.T) {
@@ -93,7 +148,7 @@ func TestIntTagValue(t *testing.T) {
 		{argString: "test-key:420", expectedKey: "test-key", expectedVInt64: 420},
 		{argString: "test-key:-420", expectedKey: "test-key", expectedVInt64: -420},
 	}
-	runTagValueTests(t, new(intTagValue), proto.ValueType_INT64, tests)
+	runTagValueTests(t, new(intTagValue), schema.SchemaFieldType_LONG, tests)
 }
 
 func TestStringTagValue(t *testing.T) {
@@ -104,7 +159,7 @@ func TestStringTagValue(t *testing.T) {
 		{argString: "test-key:a simple string", expectedKey: "test-key", expectedVStr: "a simple string"},
 		{argString: "test-key:::colon::::separated::string:", expectedKey: "test-key", expectedVStr: "::colon::::separated::string:"},
 	}
-	runTagValueTests(t, new(stringTagValue), proto.ValueType_STRING, tests)
+	runTagValueTests(t, new(stringTagValue), schema.SchemaFieldType_KEYWORD, tests)
 }
 
 func TestSpanArgs_ToSpan(t *testing.T) {

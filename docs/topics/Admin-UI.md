@@ -27,8 +27,9 @@ Description: Not Found
 </code-block>
 </tip>
 
-![Manager DocService](../assets/images/docservice.png){border-effect="line" width="700" thumbnail="true"}
-_Manager DocService page_
+
+Select **ManagerApiService** to inspect the `/kaldb.proto.ManagerApiService/` endpoints.
+For example, **ListDatasetMetadata** lists the configured datasets.
 
 ### Using the debug UI
 
@@ -39,11 +40,9 @@ Invoking the debug dialog can be done with an overlay using the <path>debug</pat
 at the bottom of a service description page. Submitting a request in the UI will render the response, along with any 
 error messages that may have occurred.
 
-![Example before submitting a DocService request](../assets/images/docservice_no_response.png){border-effect="line" width="700" thumbnail="true"}
-_Example before submitting a DocService request_
 
-![Example after submitting a DocService request](../assets/images/docservice_after_response.png){border-effect="line" width="700" thumbnail="true"}
-_Example with a successful DocService request_
 
-![Example of a DocService request with error](../assets/images/docservice_error.png){border-effect="line" width="700" thumbnail="true"}
-_Example with an error DocService request_
+
+Use **Submit** to send the request. The response panel shows the returned JSON on success or
+the HTTP status and error details if validation fails. See [Manager API](API-manager.md) for
+request fields and examples.

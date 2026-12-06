@@ -2,12 +2,11 @@
 <buildprofiles xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/build-profiles.xsd"
                xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
 
-    <build-profile instance="astra">
+    <build-profile instance="kaldb">
         <variables>
             <primary-color>purple</primary-color>
             <color-preset>contrast</color-preset>
             <header-logo>../assets/images/logo.svg</header-logo>
-            <custom-favicons>../assets/images/favicon-32.png</custom-favicons>
             <product-web-url>https://kaldb.com/</product-web-url>
             <download-title>KalDB GitHub</download-title>
             <download-page>https://github.com/kaldb/kaldb</download-page>

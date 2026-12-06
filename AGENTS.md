@@ -50,16 +50,16 @@ mvn clean install -DskipTests
 mvn test
 
 # Run a specific test
-mvn test -Dtest=AstraTest
+mvn test -Dtest=KaldbTest
 
 # Run a specific test method
-mvn test -Dtest=AstraTest#testDistributedQueryOneIndexerOneQueryNode
+mvn test -Dtest=KaldbTest#testDistributedQueryOneIndexerOneQueryNode
 ```
 
 ## Development Environment
 
 ### Docker Compose
-Astra is designed to be run with multiple components working together. The easiest way to set up a development environment is using the provided Docker Compose file:
+KalDB is designed to be run with multiple components working together. The easiest way to set up a development environment is using the provided Docker Compose file:
 
 ```bash
 # Start all services defined in docker-compose.yml
@@ -67,19 +67,19 @@ docker build -t kaldb/kaldb:local .
 docker-compose up
 ```
 
-This will start all required dependencies (Zookeeper, Kafka, S3Mock, OpenZipkin) and the Astra services (Preprocessor, Index, Manager, Query, Cache, Recovery).
+This will start all required dependencies (Zookeeper, Kafka, S3Mock, OpenZipkin) and the KalDB services (Preprocessor, Index, Manager, Query, Cache, Recovery).
 
 ### Configuration
 Configuration is managed through YAML files and environment variables. The main configuration file is in `config/config.yaml`. All settings can be overridden by environment variables, as shown in the Docker Compose file.
 
-To run Astra with a specific config:
+To run KalDB with a specific config:
 ```bash
-java -jar astra/target/astra.jar /path/to/config.yaml
+java --enable-preview -jar kaldb/target/kaldb.jar /path/to/config.yaml
 ```
 
 ## Architecture Overview
 
-Astra is a cloud-native search and analytics engine for log, trace, and audit data, built on Apache Lucene. The system consists of multiple services that work together:
+KalDB is a cloud-native search and analytics engine for log, trace, and audit data, built on Apache Lucene. The system consists of multiple services that work together:
 
 1. **Preprocessor** (port 8086): Handles data ingestion, schema validation, and writes to Kafka
 2. **Indexer** (port 8080): Consumes data from Kafka and builds Lucene indexes
@@ -88,7 +88,7 @@ Astra is a cloud-native search and analytics engine for log, trace, and audit da
 5. **Cache** (port 8082): Manages cached replicas for faster queries
 6. **Recovery** (port 8085): Handles data recovery operations
 
-Each component can be run separately using the `NODE_ROLES` configuration option, which makes Astra horizontally scalable.
+Each component can be run separately using the `NODE_ROLES` configuration option, which makes KalDB horizontally scalable.
 
 ### Data Flow:
 1. Data is ingested through Preprocessor (or directly to Kafka)
@@ -106,13 +106,13 @@ Each component can be run separately using the `NODE_ROLES` configuration option
 - **FieldRedaction**: Manages field-level redaction for sensitive data
 
 ## API Compatibility
-- Astra provides OpenSearch/Elasticsearch API compatibility for easy integration with tools like Grafana
+- KalDB provides OpenSearch/Elasticsearch API compatibility for easy integration with tools like Grafana
 - Zipkin API for tracing support
 
 ## Testing
-Astra has comprehensive unit tests and integration tests. The main classes involved in testing are:
+KalDB has comprehensive unit tests and integration tests. The main classes involved in testing are:
 - TestKafkaServer and TestingZKServer for local test dependencies
-- AstraTestExecutionListener for JUnit test setup
+- KaldbTestExecutionListener for JUnit test setup
 - S3MockExtension for S3 mock testing
 
 ## Repository-Specific Coding Guidance

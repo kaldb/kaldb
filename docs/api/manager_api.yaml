@@ -7,7 +7,7 @@ info:
   description: ManagerApiService is the administration API for operating on dataset metadata and the associated partition assignments
   version: 0.0.1
 paths:
-  /slack.proto.astra.ManagerApiService/CreateDatasetMetadata:
+  /kaldb.proto.ManagerApiService/CreateDatasetMetadata:
     post:
       summary: CreateDatasetMetadata
       tags:
@@ -43,7 +43,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Status'
-  /slack.proto.astra.ManagerApiService/GetDatasetMetadata:
+  /kaldb.proto.ManagerApiService/GetDatasetMetadata:
     post:
       summary: GetDatasetMetadata
       tags:
@@ -69,7 +69,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Status'
-  /slack.proto.astra.ManagerApiService/ListDatasetMetadata:
+  /kaldb.proto.ManagerApiService/ListDatasetMetadata:
     post:
       summary: ListDatasetMetadata
       tags:
@@ -89,7 +89,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Status'
-  /slack.proto.astra.ManagerApiService/RestoreReplica:
+  /kaldb.proto.ManagerApiService/RestoreReplica:
     post:
       summary: RestoreReplica
       description: |
@@ -124,7 +124,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Status'
-  /slack.proto.astra.ManagerApiService/RestoreReplicaIds:
+  /kaldb.proto.ManagerApiService/RestoreReplicaIds:
     summary: RestoreReplicaIds
     description: |
       <tldr>experimental</tldr>
@@ -153,7 +153,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Status'
-  /slack.proto.astra.ManagerApiService/UpdateDatasetMetadata:
+  /kaldb.proto.ManagerApiService/UpdateDatasetMetadata:
     post:
       summary: UpdateDatasetMetadata
       tags:
@@ -189,7 +189,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Status'
-  /slack.proto.astra.ManagerApiService/UpdatePartitionAssignment:
+  /kaldb.proto.ManagerApiService/UpdatePartitionAssignment:
     post:
       summary: UpdatePartitionAssignment
       tags:
@@ -235,7 +235,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Status'
-  /slack.proto.astra.ManagerApiService/CreatePartition:
+  /kaldb.proto.ManagerApiService/CreatePartition:
     post:
       summary: CreatePartition
       tags:
@@ -266,7 +266,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Status'
-  /slack.proto.astra.ManagerApiService/DeletePartition:
+  /kaldb.proto.ManagerApiService/DeletePartition:
     post:
       summary: DeletePartition
       tags:
@@ -292,7 +292,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Status'
-  /slack.proto.astra.ManagerApiService/ListPartitionMetadata:
+  /kaldb.proto.ManagerApiService/ListPartitionMetadata:
     post:
       summary: ListPartitionMetadata
       tags:

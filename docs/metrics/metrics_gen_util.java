@@ -103,7 +103,7 @@ class Scratch {
         .forEach(metric -> {
           StringBuilder tagsString = new StringBuilder();
           metric.tags.forEach((key, tagValues) -> {
-            if (!key.startsWith("astra_")) {
+            if (!key.startsWith("kaldb_")) {
               tagsString.append(tagsTemplate.replace("$tag_keys", key)
                   .replace("$tag_values", String.join(", ", tagValues)));
             }

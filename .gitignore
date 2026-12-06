@@ -28,10 +28,10 @@ tmp/
 
 # Test files
 indices/
-**astra-slot-log**
+**kaldb-slot-log**
 
 # go vendor files.
-vendor/
+/tools/vendor/
 
 # Claude
 .claude/settings.local.json

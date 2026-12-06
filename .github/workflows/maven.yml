@@ -8,7 +8,6 @@ on:
   push:
     branches:
       - kaldb-main
-      - master
   pull_request:
     branches:
       - "**"
@@ -24,8 +23,8 @@ jobs:
     - name: Verify gateway startup and HTTP healthcheck
       run: |
         docker run -d --name dashboards-gateway-check -p 127.0.0.1:19200:9200 kaldb/dashboards-gateway:ci
-        curl --fail --retry 20 --retry-all-errors --retry-delay 1 --max-time 5 http://127.0.0.1:19200/_astra/gateway/health
-        docker exec dashboards-gateway-check curl --fail http://localhost:9200/_astra/gateway/health
+        curl --fail --retry 20 --retry-all-errors --retry-delay 1 --max-time 5 http://127.0.0.1:19200/_kaldb/gateway/health
+        docker exec dashboards-gateway-check curl --fail http://localhost:9200/_kaldb/gateway/health
     - name: Show gateway logs and remove test container
       if: always()
       run: |
@@ -43,7 +42,7 @@ jobs:
       with:
         filters: |
           java:
-            - 'astra/**'
+            - 'kaldb/**'
             - 'benchmarks/**'
             - 'config/**'
             - 'pom.xml'
@@ -61,7 +60,7 @@ jobs:
         cache: 'maven'
     - name: Ensure code is formatted
       if: steps.filter.outputs.java == 'true'
-      run: mvn -B -Dstyle.color=always com.spotify.fmt:fmt-maven-plugin:check --file astra/pom.xml
+      run: mvn -B -Dstyle.color=always com.spotify.fmt:fmt-maven-plugin:check --file kaldb/pom.xml
     - name: Ensure jmh benchmark code is formatted
       if: steps.filter.outputs.java == 'true'
       run: mvn -B -Dstyle.color=always com.spotify.fmt:fmt-maven-plugin:check --file benchmarks/pom.xml
@@ -72,7 +71,7 @@ jobs:
       if: steps.filter.outputs.java == 'true'
       run: |
         set -euo pipefail
-        for jar in astra/target/astra.jar benchmarks/target/benchmarks.jar contrib/dashboards-gateway/target/tools-dashboards-gateway.jar tools/loadgen/target/tools-loadgen.jar; do
+        for jar in kaldb/target/kaldb.jar benchmarks/target/benchmarks.jar contrib/dashboards-gateway/target/tools-dashboards-gateway.jar tools/loadgen/target/tools-loadgen.jar; do
           for file in LICENSE NOTICE; do
             unzip -p "$jar" "META-INF/kaldb/$file" | cmp - "$file"
           done
