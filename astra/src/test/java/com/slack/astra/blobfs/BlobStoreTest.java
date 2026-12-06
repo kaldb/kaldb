@@ -7,9 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import com.adobe.testing.s3mock.junit5.S3MockExtension;
+import com.slack.astra.proto.config.AstraConfigs;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -23,17 +25,41 @@ import software.amazon.awssdk.services.s3.model.ListObjectsRequest;
 
 class BlobStoreTest {
   private static final String TEST_BUCKET = "blobStoreTest";
+  private static final String HOSTNAME_ENDPOINT_BUCKET = "custom-endpoint-test";
 
   @RegisterExtension
   public static final S3MockExtension S3_MOCK_EXTENSION =
       S3MockExtension.builder()
           .silent()
-          .withInitialBuckets(TEST_BUCKET)
+          .withInitialBuckets(TEST_BUCKET, HOSTNAME_ENDPOINT_BUCKET)
           .withSecureConnection(false)
           .build();
 
   private final S3AsyncClient s3Client =
       S3TestUtils.createS3CrtClient(S3_MOCK_EXTENSION.getServiceEndpoint());
+
+  @Test
+  void testProductionClientUploadDownloadWithHostnameEndpoint() {
+    AstraConfigs.S3Config config =
+        AstraConfigs.S3Config.newBuilder()
+            .setS3AccessKey("test")
+            .setS3SecretKey("test")
+            .setS3Region("us-east-1")
+            .setS3EndPoint(
+                "http://localhost:" + URI.create(S3_MOCK_EXTENSION.getServiceEndpoint()).getPort())
+            .setS3Bucket(HOSTNAME_ENDPOINT_BUCKET)
+            .setS3TargetThroughputGbps(1)
+            .build();
+    try (S3AsyncClient client = S3AsyncUtil.initS3Client(config)) {
+      BlobStore blobStore = new BlobStore(client, HOSTNAME_ENDPOINT_BUCKET, "");
+      String key = UUID.randomUUID().toString();
+      String data = "{\"message\":\"custom endpoint round trip\"}";
+
+      blobStore.uploadData(key, data, false);
+
+      assertThat(blobStore.readFileData(key, false)).isEqualTo(data);
+    }
+  }
 
   @Test
   void testUploadDownload() throws IOException {

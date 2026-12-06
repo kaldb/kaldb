@@ -79,6 +79,9 @@ message S3Config {
   string s3_access_key = 1;
   string s3_secret_key = 2;
   string s3_region = 3;
+  // Optional HTTP(S) endpoint for an S3-compatible store, using path-style bucket
+  // addressing. Include a scheme and valid hostname, e.g. http://s3:9090 in
+  // Docker Compose. Empty uses the AWS client's default endpoint resolution.
   string s3_end_point = 4;
   string s3_bucket = 5;
   double s3_target_throughput_gbps = 6;

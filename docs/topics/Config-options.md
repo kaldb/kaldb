@@ -253,7 +253,7 @@ s3Config:
   s3AccessKey: access
   s3SecretKey: key
   s3Region: us-east-1
-  s3EndPoint: localhost:9090
+  s3EndPoint: http://localhost:19090
   s3Bucket: test-s3-bucket
   s3TargetThroughputGbps: 25
   s3PathPrefix: shared/path
@@ -271,8 +271,10 @@ AWS secret key. If both access key and secret key are empty will use the AWS def
 AWS region, ie `us-east-1`, `us-west-2`   
 </def>
 <def title="s3EndPoint">
-S3 endpoint to use. If this setting is null or empty will not attempt to override the endpoint and will use the default
-provided by the AWS client.
+Optional HTTP(S) endpoint for an S3-compatible store. Include the scheme and a valid hostname;
+the Compose services use `http://s3:9090`, while the default host port is `http://localhost:19090`.
+Configured endpoints use path-style bucket addressing for compatibility with stores such as the local S3 mock.
+If this setting is null or empty, the AWS client uses its default endpoint resolution and addressing.
 </def>
 <def title="s3Bucket">
 AWS S3 bucket name
